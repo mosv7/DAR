@@ -254,7 +254,7 @@ test('walk mode moves in real coordinates and exits on Escape', async ({ page })
   expect(errors).toEqual([])
 })
 
-import { gltf } from './sample'
+import { gltf, textured } from './sample'
 test('local glTF import, scale and portable binary asset', async ({ page, browser }) => {
   const errors = monitor(page)
   await ready(page)
@@ -344,4 +344,42 @@ test('named snapshot remains independent and restores as one undoable command', 
   await expect(button(page, 'Olive')).toHaveAttribute('aria-pressed', 'true')
   await click(page, 'Undo')
   await expect(button(page, 'Terracotta')).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('Meshopt texture and independent material edits survive portable export and reload', async ({
+  page,
+  browser,
+}) => {
+  const errors = monitor(page)
+  await ready(page)
+  const png = await page.locator('header').screenshot()
+  await click(page, 'Imported')
+  await page
+    .getByLabel('Import model')
+    .setInputFiles({ name: 'chair.gltf', mimeType: 'model/gltf+json', buffer: await textured(png) })
+  await click(page, 'Place at this scale')
+  const name = await page.locator('.inspector h2').innerText()
+  await expect(page.getByLabel('Material slot').locator('option')).toHaveText(['1 · Seat', '2 · Frame'])
+  await page.getByLabel('Material slot').selectOption('1')
+  await page.getByLabel('Part color').fill('#248054')
+  await enter(page, 'Part roughness', '27')
+  await page.getByLabel('Material slot').selectOption('0')
+  await expect(page.getByLabel('Part color')).toHaveValue('#ffffff')
+  await click(page, 'Export')
+  const download = page.waitForEvent('download')
+  await click(page, 'Portable project (.dar)')
+  const clean = await browser.newPage()
+  const issues = monitor(clean)
+  await ready(clean)
+  await clean.getByLabel('Import project').setInputFiles(await (await download).path())
+  await expect(clean.locator('.inspector .action').filter({ hasText: name })).toBeAttached()
+  await clean.reload()
+  await click(clean, name)
+  await clean.getByLabel('Material slot').selectOption('1')
+  await expect(clean.getByLabel('Part color')).toHaveValue('#248054')
+  await expect(clean.getByLabel('Part roughness')).toHaveValue('27')
+  await click(clean, 'Reset part')
+  await expect(clean.getByLabel('Part color')).toHaveValue('#ffffff')
+  await clean.close()
+  expect(errors.concat(issues)).toEqual([])
 })

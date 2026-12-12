@@ -1,6 +1,6 @@
-import { tr } from '@dar/i18n'
+import { drawingFont, tr } from '@dar/i18n'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Stage, Circle, Layer, Line, Rect, Text, Group, Arc } from 'react-konva'
+import { Stage, Circle, Ellipse, Layer, Line, Rect, Text, Group, Arc } from 'react-konva'
 import type Konva from 'konva'
 import { junction } from '@dar/geometry/joins'
 import { spatialIndex } from '@dar/geometry/snap'
@@ -11,7 +11,7 @@ import { transform } from '@dar/editor-core'
 import { catalog } from '@dar/furniture'
 import { RoomLabels } from './RoomLabels'
 import { Underlay } from './Underlay'
-import { rad, inUnit, type Point, type Wall } from '@dar/domain'
+import { rad, inUnit, type Point, type Item, type Wall } from '@dar/domain'
 
 const toPoints = (pts: Point[]) => pts.flatMap((q) => [q.x, q.y])
 export default function Plan() {
@@ -303,19 +303,7 @@ export default function Plan() {
                     if (!edit((p) => transform(p, i.id, q, true))) g.position({ x: i.x, y: i.y })
                   }}
                 >
-                  <Rect
-                    x={-i.w / 2}
-                    y={-i.d / 2}
-                    width={i.w}
-                    height={i.d}
-                    cornerRadius={
-                      ['plant', 'tree', 'dining', 'lamp', 'side'].includes(i.model) ? i.w / 2 : 45
-                    }
-                    stroke={i.id === selected || extra.includes(i.id) ? '#008179' : '#79654c'}
-                    strokeWidth={(i.id === selected || extra.includes(i.id) ? 2 : 1) / k}
-                    fill={i.finish}
-                    opacity={0.86}
-                  />
+                  <Footprint i={i} k={k} active={i.id === selected || extra.includes(i.id)} />
                   {i.model === 'bed' && (
                     <Group listening={false}>
                       {[-1, 1].map((s) => (
@@ -357,6 +345,7 @@ export default function Plan() {
                   )}
                   {i.w * k > 64 && i.d * k > 25 && (i.id === selected || k > 0.13) && (
                     <Text
+                      fontFamily={drawingFont}
                       x={-i.w / 2}
                       y={-6 / k}
                       width={i.w}
@@ -467,6 +456,7 @@ export default function Plan() {
                   strokeWidth={2 / k}
                 />
                 <Text
+                  fontFamily={drawingFont}
                   x={cursor.x + 9 / k}
                   y={cursor.y - 24 / k}
                   text={
@@ -492,6 +482,7 @@ export default function Plan() {
                   strokeWidth={2 / k}
                 />
                 <Text
+                  fontFamily={drawingFont}
                   x={rect.x}
                   y={rect.y - 23 / k}
                   fontSize={14 / k}
@@ -517,4 +508,39 @@ export default function Plan() {
       )}
     </div>
   )
+}
+
+function Footprint({ i, k, active }: { i: Item; k: number; active: boolean }) {
+  const style = {
+    stroke: active ? '#008179' : '#79654c',
+    strokeWidth: (active ? 2 : 1) / k,
+    fill: i.finish,
+    opacity: 0.86,
+  }
+  const { w, d } = i
+  if (i.model === 'sofa')
+    return (
+      <Line
+        {...style}
+        lineJoin="round"
+        closed
+        points={[
+          -w / 2,
+          -d / 2,
+          w / 2,
+          -d / 2,
+          w / 2,
+          d / 2,
+          0.16 * w,
+          d / 2,
+          0.16 * w,
+          0.21 * d,
+          -w / 2,
+          0.21 * d,
+        ]}
+      />
+    )
+  if (['coffee', 'dining', 'side', 'lamp', 'tree', 'plant'].includes(i.model))
+    return <Ellipse {...style} radiusX={w / 2} radiusY={d / 2} />
+  return <Rect {...style} x={-w / 2} y={-d / 2} width={w} height={d} cornerRadius={45} />
 }

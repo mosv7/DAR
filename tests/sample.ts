@@ -34,3 +34,61 @@ export function glb() {
   bytes.copy(result, 28 + json.length)
   return result
 }
+
+export async function textured(png: Buffer) {
+  const { MeshoptEncoder } = await import('meshoptimizer')
+  await MeshoptEncoder.ready
+  const encoded = Buffer.from(MeshoptEncoder.encodeGltfBuffer(bytes, 12, 12, 'ATTRIBUTES', 0))
+  const uv = new Float32Array(Array.from({ length: 4 }, () => [0, 0, 1, 0, 0, 1]).flat())
+  const data = Buffer.concat([Buffer.from(uv.buffer), encoded])
+  const ext = 'EXT_meshopt_compression'
+  return Buffer.from(
+    JSON.stringify({
+      ...base,
+      extensionsUsed: [ext],
+      extensionsRequired: [ext],
+      buffers: [
+        {
+          byteLength: data.length,
+          uri: 'data:application/octet-stream;base64,' + data.toString('base64'),
+        },
+        { byteLength: bytes.length, extensions: { [ext]: { fallback: true } } },
+      ],
+      bufferViews: [
+        {
+          buffer: 1,
+          byteLength: bytes.length,
+          extensions: {
+            [ext]: {
+              buffer: 0,
+              byteOffset: uv.byteLength,
+              byteLength: encoded.length,
+              count: 12,
+              byteStride: 12,
+              mode: 'ATTRIBUTES',
+            },
+          },
+        },
+        { buffer: 0, byteLength: uv.byteLength },
+      ],
+      images: [{ uri: 'data:image/png;base64,' + png.toString('base64') }],
+      textures: [{ source: 0 }],
+      materials: [
+        { name: 'Seat', pbrMetallicRoughness: { baseColorTexture: { index: 0 } } },
+        { name: 'Frame' },
+      ],
+      accessors: [0, 6].flatMap((offset) => [
+        { ...base.accessors[0], count: 6, byteOffset: offset * 12 },
+        { componentType: 5126, count: 6, type: 'VEC2', bufferView: 1, byteOffset: offset * 8 },
+      ]),
+      meshes: [
+        {
+          primitives: [0, 1].map((material) => ({
+            material,
+            attributes: { POSITION: material * 2, TEXCOORD_0: material * 2 + 1 },
+          })),
+        },
+      ],
+    }),
+  )
+}

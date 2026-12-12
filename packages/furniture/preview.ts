@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { buildModel, surface } from '@dar/furniture/models'
+import { buildModel, modelSurface } from '@dar/furniture/models'
 import { catalog } from '@dar/furniture'
 import { pattern } from '@dar/materials'
 let renderer: T.WebGLRenderer
@@ -10,6 +10,7 @@ export function renderCatalog(selected?: {
   d: number
   h: number
   cabinet?: import('@dar/domain').Item['cabinet']
+  parts?: import('@dar/domain').Item['parts']
   mapping?: import('@dar/domain').Item['mapping']
   opacity?: number
   texture?: string
@@ -28,14 +29,7 @@ export function renderCatalog(selected?: {
     const s = new T.Scene()
     const model = new T.Mesh(
       buildModel(d.id, d.finish, selected?.cabinet),
-      surface(
-        selected?.roughness,
-        selected?.metalness,
-        selected?.texture,
-        selected?.textureScale,
-        selected?.mapping,
-        selected?.opacity,
-      ),
+      modelSurface(d.id, selected ?? {}),
     )
     model.scale.set(d.w, d.h, d.d).divideScalar(Math.max(d.w, d.h, d.d))
     model.castShadow = model.receiveShadow = true

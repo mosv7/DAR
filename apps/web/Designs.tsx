@@ -154,7 +154,7 @@ export function Designs({ close }: { close: () => void }) {
       return
     }
     const saved = await library.snapshots.get(id)
-    const loaded = await hydrate(restore(saved?.project))
+    const loaded = await hydrate(restore(saved?.project), library.models)
     if (reading.current === id) show(loaded)
   }
   return (

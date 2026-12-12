@@ -5,7 +5,7 @@ import { get } from '@dar/editor-core'
 import * as T from 'three'
 import { meters as m, type Project, type Wall, type Room, type Opening } from '@dar/domain'
 import { junction } from '@dar/geometry/joins'
-import { blocks, corners, holes, line } from '@dar/geometry'
+import { ceilingPlane, blocks, corners, holes, line } from '@dar/geometry'
 import { pattern } from '@dar/materials'
 import { select } from '@dar/editor-core'
 type Props = { p: Project; selected: string; cut: boolean; roof: boolean; heading: number }
@@ -180,14 +180,21 @@ function Floor({ p, r, active, roof }: { p: Project; r: Room; active: boolean; r
     return t
   }, [r.floor, r.repeat, r.rotation])
   useEffect(() => () => floor.dispose(), [floor])
-  const height = Math.max(
-    ...p.walls.filter((w) => r.loop.includes(w.a) && r.loop.includes(w.b)).map((w) => w.h + w.e),
-  )
+  const ceiling = useMemo(() => {
+    if (!roof || r.outdoor) return null
+    const g = new T.ShapeGeometry(shape),
+      pos = g.attributes.position,
+      plane = ceilingPlane(p, r)
+    for (let i = 0; i < pos.count; i++)
+      pos.setZ(i, m(plane.at({ x: pos.getX(i) * 1000, y: -pos.getY(i) * 1000 })))
+    g.computeVertexNormals()
+    return g
+  }, [p, r, roof, shape])
+  useEffect(() => () => ceiling?.dispose(), [ceiling])
   return (
     <group>
-      {roof && !r.outdoor && (
-        <mesh position-y={m(height - (r.drop ?? 0))} rotation-x={-Math.PI / 2}>
-          <shapeGeometry args={[shape]} />
+      {ceiling && (
+        <mesh geometry={ceiling} rotation-x={-Math.PI / 2}>
           <meshStandardMaterial side={T.DoubleSide} color={r.ceiling} />
         </mesh>
       )}

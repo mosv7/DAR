@@ -1,4 +1,6 @@
+import { extra } from './extra'
 const dictionary: Record<string, string> = {
+  ...extra,
   'Master bedroom': 'غرفة النوم الرئيسية',
   Bedroom: 'غرفة النوم',
   Study: 'المكتب',
@@ -459,7 +461,14 @@ if (typeof document !== 'undefined') {
   document.documentElement.lang = arabic ? 'ar' : 'en'
   document.documentElement.dir = arabic ? 'rtl' : 'ltr'
 }
+export const drawingFont = arabic ? 'Cairo Variable' : 'Arial'
 export function tr(value: string) {
+  if (arabic && /^Room \d+$/.test(value)) return 'غرفة ' + value.slice(5)
+  if (arabic && value.startsWith('Invalid project field '))
+    return 'قيمة غير صالحة في الحقل ' + value.slice(22)
+  if (arabic && value.startsWith('Local model ')) return 'موديل محلي ' + value.slice(12)
+  if (arabic && value.startsWith('Missing model ')) return 'موديل مفقود ' + value.slice(14)
+  if (arabic && value.startsWith('Unsupported model ')) return 'موديل غير مدعوم ' + value.slice(18)
   return arabic && Object.hasOwn(dictionary, value) ? dictionary[value] : value
 }
 export const numberText = (text: string) =>

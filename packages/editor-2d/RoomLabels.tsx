@@ -4,7 +4,7 @@ import { inUnit, type Project, type Unit } from '@dar/domain'
 import { area, bounds, interior } from '@dar/geometry'
 import { inside, roomAnchor } from '@dar/geometry/network'
 import { footprint } from '@dar/spatial-analysis/footprints'
-import { tr } from '@dar/i18n'
+import { drawingFont, tr } from '@dar/i18n'
 export const RoomLabels = memo(function RoomLabels({
   p,
   k,
@@ -28,7 +28,7 @@ export const RoomLabels = memo(function RoomLabels({
         const dimensions = rect && (selected === r.id || !objects.length) && b.d * k > 66
         const width = Math.min(
           b.w * k - 5,
-          Math.max(80, Math.min(172, tr(r.name).length * 7 + 14), dimensions ? 115 : 0),
+          Math.max(80, Math.min(182, tr(r.name).length * 8 + 20), dimensions ? 115 : 0),
         )
         const height = dimensions ? 57 : 40
         let center = middle,
@@ -70,6 +70,7 @@ export const RoomLabels = memo(function RoomLabels({
               opacity={0.93}
             />
             <Text
+              fontFamily={drawingFont}
               align="center"
               x={-width / 2 + 3}
               y={5 - height / 2}
@@ -82,6 +83,7 @@ export const RoomLabels = memo(function RoomLabels({
               fill="#193e3a"
             />
             <Text
+              fontFamily={drawingFont}
               align="center"
               x={-width / 2}
               y={22 - height / 2}
@@ -92,6 +94,7 @@ export const RoomLabels = memo(function RoomLabels({
             />
             {dimensions && (
               <Text
+                fontFamily={drawingFont}
                 align="center"
                 x={-width / 2}
                 y={39 - height / 2}

@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { rad, type Project, type Item } from '@dar/domain'
 import { line } from '@dar/geometry'
 import { entries } from '@dar/spatial-analysis/map'
-import { delivery } from '@dar/spatial-analysis/delivery'
+import { carried, delivery, postures, type Posture, stairFit } from '@dar/spatial-analysis/delivery'
 import { gaps } from '@dar/spatial-analysis'
 import { penetration, separation } from '@dar/spatial-analysis/footprints'
 import { Field } from './Controls'
@@ -23,6 +23,8 @@ const standards: Record<string, number> = {
   toilet: 650,
 }
 export function Access({ p, i }: { p: Project; i: Item }) {
+  const [pose, setPose] = useState<Posture>('Upright')
+  const load = carried(i, pose)
   const doors = entries(p)
   const [entry, choose] = useState(''),
     [padding, pad] = useState(20),
@@ -31,7 +33,13 @@ export function Access({ p, i }: { p: Project; i: Item }) {
   const pull = ['seat', 'office', 'chair'].includes(i.model)
   const a = rad(i.angle + (pull ? 180 : 0)),
     dist = (i.d + space) / 2
-  const zone = { ...i, x: i.x - Math.sin(a) * dist, y: i.y + Math.cos(a) * dist, d: space }
+  const zone = {
+    ...i,
+    model: 'clearance',
+    x: i.x - Math.sin(a) * dist,
+    y: i.y + Math.cos(a) * dist,
+    d: space,
+  }
   const conflict = p.items
     .filter((j) => j.id !== i.id && penetration(zone, j) > 0)
     .sort((a, b) => separation(i, a) - separation(i, b))[0]
@@ -94,8 +102,27 @@ export function Access({ p, i }: { p: Project; i: Item }) {
         <summary>{tr('Delivery fit')}</summary>
         <p>
           {tr(
-            'Upright box from the entrance to the target area. Uses 10 cm steps and quarter turns. Verify stairs, packaging and final orientation separately.',
+            'Box estimate with 10 cm steps and quarter turns. Check packaging and final orientation separately.',
           )}
+        </p>
+        <label>
+          {tr('Carrying position')}
+          <select
+            value={pose}
+            onChange={(e) => {
+              setPose(e.target.value as Posture)
+              show(undefined)
+            }}
+          >
+            {postures.map((s) => (
+              <option key={s} value={s}>
+                {tr(s)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p dir="ltr">
+          {load.w} × {load.d} × {load.h} {tr('mm')}
         </p>
         <label>
           {tr('Entrance')}
@@ -125,12 +152,46 @@ export function Access({ p, i }: { p: Project; i: Item }) {
         <button
           className="wide"
           disabled={!entry}
-          onClick={() => show({ design: p, message: delivery(p, i, entry, padding) })}
+          onClick={() => show({ design: p, message: delivery(p, load, entry, padding) })}
         >
           {tr('Check route')}
         </button>
         {result?.design === p && <p role="status">{tr(result.message)}</p>}
+        <Stairs load={load} margin={padding} />
       </details>
     </section>
+  )
+}
+
+function Stairs({ load, margin }: { load: Item; margin: number }) {
+  const [width, setWidth] = useState(1100),
+    [pitch, setPitch] = useState(30),
+    [height, setHeight] = useState(2200),
+    [landing, setLanding] = useState(1500)
+  const { fits, turn } = stairFit(load, margin, width, height, pitch, landing)
+  return (
+    <details>
+      <summary>{tr('Stair clearance')}</summary>
+      <p>
+        {tr(
+          'Level load on a straight flight with a square landing. Measure clear space after handrails. Check each flight separately.',
+        )}
+      </p>
+      <Field label={tr('Clear stair width')} value={width} change={(v) => setWidth(Math.max(1, v))} />
+      <Field label={tr('Vertical headroom')} value={height} change={(v) => setHeight(Math.max(1, v))} />
+      <Field
+        label={tr('Stair pitch')}
+        value={pitch}
+        raw="°"
+        change={(v) => setPitch(Math.min(80, Math.max(0, v)))}
+      />
+      <Field label={tr('Landing side')} value={landing} change={(v) => setLanding(Math.max(1, v))} />
+      <p>
+        {tr('Minimum landing side')} · {turn} {tr('mm')}
+      </p>
+      <p role="status" className={fits ? '' : 'warning'}>
+        {tr(fits ? 'Fits the entered stair dimensions' : 'Insufficient stair or landing clearance')}
+      </p>
+    </details>
   )
 }

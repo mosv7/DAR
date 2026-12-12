@@ -74,7 +74,9 @@ export function Toolbar() {
           label={tr('File menu')}
           trigger={
             <>
-              <span>{p.name}</span>
+              <span dir="auto" title={p.name}>
+                {p.name}
+              </span>
               <ChevronDown />
             </>
           }

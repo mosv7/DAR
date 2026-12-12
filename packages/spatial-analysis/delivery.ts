@@ -1,7 +1,33 @@
 import { rad, type Project, type Item, type Point } from '@dar/domain'
-import { blocks, corners, line } from '@dar/geometry'
+import { ceilingPlane, blocks, corners, line } from '@dar/geometry'
 import { inside } from '@dar/geometry/network'
 import { entries } from './map'
+import { doorLeaf } from './walking'
+export const postures = ['Upright', 'On back', 'On side'] as const
+export type Posture = (typeof postures)[number]
+export function carried(i: Item, pose: Posture) {
+  if (pose === 'On back') return { ...i, d: i.h, h: i.d }
+  if (pose === 'On side') return { ...i, w: i.h, h: i.w }
+  return i
+}
+// Level load above a straight flight, then a centered quarter-turn on a square landing.
+export function stairFit(
+  load: Item,
+  margin: number,
+  width: number,
+  headroom: number,
+  pitch: number,
+  landing: number,
+) {
+  const turn = Math.ceil(Math.hypot(load.w, load.d) + 2 * margin)
+
+  const fits = [load.w, load.d].some(
+    (across, k) =>
+      across + 2 * margin <= width &&
+      load.h + (k ? load.w : load.d) * Math.tan(rad(pitch)) + margin <= headroom,
+  )
+  return { turn, fits: fits && turn <= landing }
+}
 type Box = Point & { w: number; d: number; angle: number }
 function collider(box: Box) {
   const a = rad(box.angle),
@@ -28,17 +54,14 @@ export function delivery(p: Project, item: Item, doorId: string, margin = 20) {
   const door = entries(p).find((o) => o.id === doorId)
   if (!door) return 'Choose an exterior door'
   if (!door.open) return 'Open the entrance first'
-  if (door.h < item.h + margin || door.w < Math.min(item.w, item.d) + 2 * margin)
+  if (door.h - 50 < item.h + margin || door.w - 80 < Math.min(item.w, item.d) + 2 * margin)
     return 'Load exceeds the entrance'
   const host = p.walls.find((w) => w.id === door.wall)!,
     l = line(p, host),
     origin = l.point(door.at)
   const rooms = p.rooms.map((r) => ({
     pts: corners(p, r),
-    height:
-      Math.max(
-        ...p.walls.filter((w) => r.loop.includes(w.a) && r.loop.includes(w.b)).map((w) => w.h + w.e),
-      ) - (r.drop ?? 0),
+    plane: r.outdoor ? null : ceilingPlane(p, r),
   }))
   const basis = (q: Point) => ({
     x: (q.x - origin.x) * l.dx + (q.y - origin.y) * l.dy,
@@ -54,9 +77,24 @@ export function delivery(p: Project, item: Item, doorId: string, margin = 20) {
     for (const b of blocks(p, w))
       if (w.e + b.bottom < item.h + margin && w.e + b.top > 0)
         add(axis.point((b.start + b.end) / 2), b.end - b.start, w.t, (axis.angle * 180) / Math.PI)
-    for (const o of p.openings)
-      if (o.wall === w.id && (o.kind === 'window' || !o.open))
-        add(axis.point(o.at), o.w, w.t, (axis.angle * 180) / Math.PI)
+    for (const o of p.openings) {
+      if (o.wall !== w.id) continue
+      const angle = (axis.angle * 180) / Math.PI
+      if (
+        o.kind === 'window' ||
+        o.sill ||
+        o.h - 50 < item.h + margin ||
+        (o.kind === 'door' && !o.open)
+      ) {
+        add(axis.point(o.at), o.w, w.t, angle)
+        continue
+      }
+      for (const sign of [-1, 1]) add(axis.point(o.at + sign * (o.w / 2 - 20)), 40, w.t, angle)
+      if (o.kind === 'door') {
+        const { hinge, tip } = doorLeaf(p, w, o)
+        add({ x: (hinge.x + tip.x) / 2, y: (hinge.y + tip.y) / 2 }, o.w - 80, 48, angle + 90)
+      }
+    }
   }
   for (const i of p.items)
     if (i.id !== item.id && i.model !== 'rug' && i.e < item.h + margin && i.e + i.h > 0)
@@ -70,7 +108,17 @@ export function delivery(p: Project, item: Item, doorId: string, margin = 20) {
     const id = [x, y, r].join(',')
     if (seen.has(id)) return
     const q = { x: origin.x + l.dx * x - l.dy * y, y: origin.y + l.dy * x + l.dx * y }
-    if ((x || y) && !rooms.some((room) => room.height >= item.h + margin && inside(room.pts, q))) return
+    if (
+      (x || y) &&
+      !rooms.some(
+        (room) =>
+          (!room.plane ||
+            room.plane.at(q) - (room.plane.gradient * Math.hypot(item.w, item.d)) / 2 >=
+              item.h + margin) &&
+          inside(room.pts, q),
+      )
+    )
+      return
     seen.add(id)
     queue.push([x, y, r])
   }

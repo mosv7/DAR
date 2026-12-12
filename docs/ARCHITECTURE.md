@@ -14,4 +14,8 @@ The Tauri 2 host embeds dist and selects the native storage adapter at runtime. 
 
 The same project feeds Plan, orthographic cutaway, perspective Camera and Walk. Room isolation derives a transient subset. Camera positions and targets use Three.js world meters, while editor geometry stays in millimeters. A fractional-year approximation maps local time, latitude, longitude, UTC offset and a north rotation to the sunlight vector. Illumination and lamp powers are visual estimates. Editor preferences stay outside the portable model.
 
+Storage validation and asset discovery live in persistence/validation.ts. Hydration receives the caller's model store, which keeps native and browser initialization independent. The browser and native stores share the validation path. Desktop grants the main WebView event listening and close/destroy permissions for the save guard. WebAssembly compilation is enabled for the bundled Meshopt decoder.
+
+The local palette sampler downsamples a photo to at most 128 pixels per side. It discards almost transparent pixels and uses alpha-weighted RGB bins with deterministic seeding and up to twelve clustering passes. It supplies at most six preview colors. Only a confirmed finish change enters undo history.
+
 Future suggestions should return proposed domain commands for a separate preview. Run the same validators on a draft and submit the accepted command through edit. No generative provider is required.

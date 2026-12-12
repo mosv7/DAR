@@ -8,6 +8,15 @@ Use the packaged DAR Studio executable or run the NSIS installer. The host needs
 
 For development install Rust stable with the MSVC toolchain, Visual Studio C++ build tools, the Windows SDK, WebView2 and the JavaScript dependencies below. Run `pnpm desktop:test` and `pnpm desktop`. The executable is in apps/desktop/src-tauri/target/release and the installer is in its bundle/nsis folder. The first build downloads build tools. The packaged editor uses local assets.
 
+## New in 0.3.0
+
+- Arabic controls, measurements and plan labels use Cairo Variable offline. Under **Settings → Language / اللغة**, choose **العربية**. Arabic numeric input also accepts ٠١٢٣٤٥٦٧٨٩.
+- In **Imported**, choose a static GLB or glTF including all buffers and images. Embedded PNG and JPEG and Meshopt compression are supported. Select **Imported materials** to edit a material slot or restore the original.
+- In an item's **Palette from photo**, choose a reference, preview a sampled color, then apply it. Undo restores the previous finish. The photo is processed locally and is excluded from the project.
+- Select a room, set **Ceiling drop** for the high side and **Ceiling fall** for the vertical difference. Pick the low side and choose **Preview ceiling**. The estimate uses the inclined area and clips wall paint to the ceiling.
+- In **Delivery fit**, choose a carrying position, entrance and allowance. **Stair clearance** checks one straight flight and a square landing against your measurements. Verify the full route in person.
+- The desktop window waits for queued project saves during a normal close. Keep a separate portable backup before upgrading. Older versions may reject projects containing new fields.
+
 ## Lighting, cameras and rendering
 
 The sun icon controls approximate daylight, location, time zone, date and north. Change light output and temperature on individual lamps. **Camera** uses perspective. Save and recall cameras from the sun menu. Room isolation, section height and ceilings are view controls. PNG captures the WebGL viewport. GLB exports visible scene geometry with a camera and direct lights. Shader clipping and editor overlays do not become geometry.
@@ -51,7 +60,7 @@ Open the loopback address printed by Vite. No login, remote model service or API
 | Shift | Orthogonal wall guide or 3D axis constraint |
 | Escape | Cancel tool, exit Walk or leave expanded view |
 
-In Plan, drag the circular handle above a selected item to rotate in 15° increments. Alt permits 1° increments. Use Delivery fit for an approximate upright transport check. Lock a wall to prevent edits to its geometry, shared endpoints and openings. Recover the previous committed save as a separate project from the file menu.
+In Plan, drag the circular handle above a selected item to rotate in 15° increments. Alt permits 1° increments. Delivery fit checks one fixed box orientation at a time. Lock a wall to prevent edits to its geometry, shared endpoints and openings. Recover the previous committed save as a separate project from the file menu.
 
 Drag a sidebar divider to resize it. Double-click to reset. Click an active category to collapse it. Object actions are under the inspector's three dots.
 

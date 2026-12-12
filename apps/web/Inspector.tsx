@@ -11,11 +11,24 @@ import {
   RotateCw,
   Trash2,
 } from 'lucide-react'
+import { Palette } from './Palette'
+import { Parts } from './Parts'
 import { catalog, colors, thumbnail } from '@dar/furniture'
 import { join, perimeter, resizeWall, reverse } from '@dar/geometry/network'
 import { Access } from './Access'
 import { Cabinet } from './Cabinet'
-import { area, corners, split, addOpening, bounds, holes, interior, line, net } from '@dar/geometry'
+import {
+  ceilingPlane,
+  area,
+  corners,
+  split,
+  addOpening,
+  bounds,
+  holes,
+  interior,
+  line,
+  net,
+} from '@dar/geometry'
 import { swingObstruction } from '@dar/spatial-analysis/walking'
 import { gaps } from '@dar/spatial-analysis'
 import { edit, duplicate, remove, select, set, useStudio } from '@dar/editor-core'
@@ -68,11 +81,13 @@ function Preview({ i }: { i: Item }) {
     textureScale,
     mapping,
     opacity,
+    parts,
   } = i
   const original = catalog.find((a) => a.id === model)!
   const [src, update] = useState(thumbnail(model))
   useEffect(() => {
     if (
+      !parts &&
       !opacity &&
       !mapping &&
       !texture &&
@@ -106,6 +121,7 @@ function Preview({ i }: { i: Item }) {
               textureScale,
               mapping,
               opacity,
+              parts,
             })[model],
           )
       })
@@ -127,6 +143,7 @@ function Preview({ i }: { i: Item }) {
     textureScale,
     mapping,
     opacity,
+    parts,
   ])
   return (
     <div className="preview">
@@ -241,6 +258,10 @@ function ObjectPanel({ p, i }: { p: Project; i: Item }) {
               />
             ))}
           </div>
+          <Palette
+            apply={(finish) => patch({ finish })}
+            preview={(finish) => <Preview i={{ ...i, finish }} />}
+          />
         </section>
         <section>
           <h3>{tr('Rotation')}</h3>
@@ -295,10 +316,11 @@ function ObjectPanel({ p, i }: { p: Project; i: Item }) {
             ))}
           </div>
         </section>
+        <Parts i={i} patch={patch} />
         <Finish i={i} />
         <Cabinet i={i} patch={patch} />
         <Placement p={p} i={i} />
-        <Access key={i.id} p={p} i={i} />
+        <Access p={p} i={i} />
         <section>
           <h3>{tr('Product')}</h3>
           <TextField label={tr('Name')} value={i.name} change={(name) => patch({ name })} />
@@ -522,15 +544,69 @@ export function Inspector() {
               />
             </label>
             {!r.outdoor && (
-              <Field
-                label={tr('Ceiling drop')}
-                value={r.drop ?? 0}
-                change={(drop) =>
-                  edit((p) => {
-                    p.rooms.find((t) => t.id === id)!.drop = drop
-                  })
-                }
-              />
+              <>
+                <Field
+                  label={tr('Ceiling drop')}
+                  value={r.drop ?? 0}
+                  change={(drop) =>
+                    edit((p) => {
+                      p.rooms.find((t) => t.id === id)!.drop = drop
+                    })
+                  }
+                />
+                <Field
+                  label={tr('Ceiling fall')}
+                  value={r.slope?.fall ?? 0}
+                  change={(fall) =>
+                    edit((p) => {
+                      const room = p.rooms.find((t) => t.id === id)!
+                      if (fall) room.slope = { fall, axis: room.slope?.axis ?? 'East' }
+                      else delete room.slope
+                    })
+                  }
+                />
+                {r.slope && (
+                  <>
+                    <label>
+                      {tr('Low side')}
+                      <select
+                        value={r.slope.axis}
+                        onChange={(e) =>
+                          edit((p) => {
+                            p.rooms.find((t) => t.id === id)!.slope!.axis = e.target
+                              .value as NonNullable<typeof r.slope>['axis']
+                          })
+                        }
+                      >
+                        {['East', 'West', 'North', 'South'].map((s) => (
+                          <option value={s} key={s}>
+                            {tr(s)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <p>
+                      {tr('Lowest height')} · {inUnit(ceilingPlane(p, r).min, unit)} {tr(unit)}
+                    </p>
+                  </>
+                )}
+                <button
+                  className="wide"
+                  onClick={() =>
+                    set({
+                      mode: 'Camera',
+                      roof: true,
+                      isolate: r.id,
+                      cameraId: '',
+                      section: 0,
+                      tool: 'Select',
+                      anchor: undefined,
+                    })
+                  }
+                >
+                  {tr('Preview ceiling')}
+                </button>
+              </>
             )}
             <div className="row">
               <Field

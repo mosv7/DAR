@@ -18,6 +18,10 @@ export const colors = [
   '#d4c1a2',
   '#928d85',
 ]
+export const slots = new Map<
+  string,
+  { name: string; color: string; roughness: number; metalness: number }[]
+>()
 export const imported = new Map<string, number[]>()
 export const previews = new Map<string, string>()
 export function thumbnail(model: string) {

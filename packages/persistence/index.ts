@@ -2,42 +2,10 @@ import { desktop, NativeLibrary } from './native'
 import { hydrate } from './assets'
 import Dexie, { type Table } from 'dexie'
 import { strFromU8, strToU8, zipSync } from 'fflate'
-import { schema, type Project } from '@dar/domain'
-import { floorOptions } from '@dar/materials/finishes'
-import { catalog } from '@dar/furniture'
+import type { Project } from '@dar/domain'
 import { preview } from './preview'
-import { validate } from '@dar/geometry'
-const localId = /^local-[a-f0-9]{64}$/
-export function assetIds(p: Project) {
-  const ids = [
-    ...new Set(
-      p.items.flatMap((i) => [
-        ...(localId.test(i.model) ? [i.model] : []),
-        ...(i.texture ? [i.texture] : []),
-        ...(i.mapping?.normal ? [i.mapping.normal] : []),
-      ]),
-    ),
-  ]
-  if (ids.length > 12) throw Error('At most 12 distinct local assets per project')
-  return ids
-}
-export function restore(input: unknown) {
-  const v = input as { version?: number }
-  const parsed = schema.safeParse(v?.version === 0 ? { ...v, version: 1 } : v)
-  if (!parsed.success) throw Error('Unsupported or damaged project. Original data kept.')
-  const p = validate(parsed.data)
-  assetIds(p)
-  for (const i of p.items)
-    if (!localId.test(i.model) && !catalog.some((d) => d.id === i.model))
-      throw Error('Unknown furniture asset')
-  if (p.rooms.some((r) => !floorOptions.includes(r.floor))) throw Error('Unknown floor finish')
-  return p
-}
-export interface StoragePort {
-  save: (p: Project) => Promise<void>
-  load: (id: string) => Promise<Project>
-  recent: () => Promise<{ id: string; name: string }[]>
-}
+import { assetIds, restore, type StoragePort } from './validation'
+export { assetIds, restore, type StoragePort }
 export class Library extends Dexie implements StoragePort {
   private revisions = new Map<string, number>()
   backups!: Table<{ id: string; project: Project }, string>
@@ -74,7 +42,7 @@ export class Library extends Dexie implements StoragePort {
   }
   async load(id: string) {
     const row = await this.designs.get(id)
-    const p = await hydrate(restore(row?.project))
+    const p = await hydrate(restore(row?.project), this.models)
     this.revisions.set(id, row?.revision ?? 0)
     return p
   }
@@ -83,7 +51,7 @@ export class Library extends Dexie implements StoragePort {
   }
   async previous(id: string) {
     const row = await this.backups.get(id)
-    return row ? hydrate(restore(row.project)) : undefined
+    return row ? hydrate(restore(row.project), this.models) : undefined
   }
   async listSnapshots(owner: string) {
     return (await this.snapshots.where('owner').equals(owner).toArray()).map(({ id, name }) => ({

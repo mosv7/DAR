@@ -1,7 +1,7 @@
 import type { Point, Project, Opening, Wall } from '@dar/domain'
-import { area, corners, holes, line } from '@dar/geometry'
+import { ceilingPlane, area, corners, holes, line } from '@dar/geometry'
 import { inside } from '@dar/geometry/network'
-import { local } from './footprints'
+import { outlines, overlap, pointGap } from './footprints'
 export function segmentDistance(q: Point, a: Point, b: Point) {
   const dx = b.x - a.x,
     dy = b.y - a.y
@@ -25,27 +25,25 @@ export function swingObstruction(p: Project, w: Wall, o: Opening) {
   const issues = new Map<string, number>()
   for (const i of p.items) {
     if (i.e >= o.h || i.e + i.h <= 20 || i.model === 'rug') continue
-    const a = local(i, hinge)
-    for (let k = 0; k <= 90; k += 2) {
-      const u = (o.hingeEnd ? -1 : 1) * Math.cos((k * Math.PI) / 180) * (o.w - 80),
-        v = (o.flip ? -1 : 1) * Math.sin((k * Math.PI) / 180) * (o.w - 80)
-      const b = local(i, { x: hinge.x + u * l.dx - v * l.dy, y: hinge.y + u * l.dy + v * l.dx })
-      let lo = 0,
-        hi = 1
-      for (const axis of ['x', 'y'] as const) {
-        const h = (axis === 'x' ? i.w : i.d) / 2 + 24,
-          delta = b[axis] - a[axis]
-        if (Math.abs(delta) < 1e-9) {
-          if (Math.abs(a[axis]) > h) hi = -1
-          continue
-        }
-        const t1 = (-h - a[axis]) / delta,
-          t2 = (h - a[axis]) / delta
-        lo = Math.max(lo, Math.min(t1, t2))
-        hi = Math.min(hi, Math.max(t1, t2))
-      }
-      if (lo <= hi) {
-        issues.set(i.id, k)
+    const pieces = outlines(i)
+    const length = o.w - 80
+    const steps = Math.max(1, Math.ceil((length * Math.PI) / 2 / 12))
+    // Cover the space between samples by padding each half-step of the sweep.
+    const pad = 24 + (length * Math.PI) / (4 * steps)
+    for (let step = 0; step <= steps; step++) {
+      const k = (90 * step) / steps,
+        theta = ((Math.PI / 2) * step) / steps
+      const u = (o.hingeEnd ? -1 : 1) * Math.cos(theta),
+        v = (o.flip ? -1 : 1) * Math.sin(theta)
+      const dx = u * l.dx - v * l.dy,
+        dy = u * l.dy + v * l.dx
+      const at = (x: number, y: number) => ({
+        x: hinge.x + x * dx - y * dy,
+        y: hinge.y + x * dy + y * dx,
+      })
+      const leaf = [at(0, -pad), at(length, -pad), at(length, pad), at(0, pad)]
+      if (pieces.some((piece) => overlap(piece, leaf) > 0)) {
+        issues.set(i.id, Math.round(k))
         break
       }
     }
@@ -54,7 +52,7 @@ export function swingObstruction(p: Project, w: Wall, o: Opening) {
 }
 export function navigation(p: Project, radius = 225, height = 1800) {
   const rooms = p.rooms
-    .map((r) => ({ r, loop: corners(p, r) }))
+    .map((r) => ({ r, plane: ceilingPlane(p, r), loop: corners(p, r) }))
     .sort((a, b) => area(b.loop) - area(a.loop))
   const walls = p.walls.flatMap((w) => {
     const l = line(p, w),
@@ -72,17 +70,21 @@ export function navigation(p: Project, radius = 225, height = 1800) {
     parts.push({ a: l.point(start), b: l.b, pad: w.t / 2 })
     return parts
   })
-  const solid = p.items.filter((i) => i.e < height && i.e + i.h > 25 && i.model !== 'rug')
+  const solid = p.items
+    .filter((i) => i.e < height && i.e + i.h > 25 && i.model !== 'rug')
+    .flatMap((i) =>
+      outlines(i).map((poly) => ({ poly, x: i.x, y: i.y, max: Math.hypot(i.w, i.d) / 2 + radius })),
+    )
   const free = (q: Point) => {
-    if (!rooms.some((r) => inside(r.loop, q))) return false
-    for (const s of walls) if (segmentDistance(q, s.a, s.b) < radius + s.pad) return false
-    for (const i of solid) {
-      const d = local(i, q)
-      if (
-        Math.hypot(Math.max(0, Math.abs(d.x) - i.w / 2), Math.max(0, Math.abs(d.y) - i.d / 2)) < radius
+    if (
+      !rooms.some(
+        (r) => inside(r.loop, q) && (r.r.outdoor || r.plane.at(q) - r.plane.gradient * radius >= height),
       )
-        return false
-    }
+    )
+      return false
+    for (const s of walls) if (segmentDistance(q, s.a, s.b) < radius + s.pad) return false
+    for (const i of solid)
+      if (Math.hypot(i.x - q.x, i.y - q.y) <= i.max && pointGap(i.poly, q) < radius) return false
     return true
   }
   function spawn(id: string) {

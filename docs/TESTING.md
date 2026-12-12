@@ -1,4 +1,12 @@
 # Verification
+
+## 0.3.0 verification · 2026-12-12
+
+- Ran pnpm check (TypeScript, ESLint and 33 Vitest tests), a production Vite build and 19 Playwright scenarios with DAR_GPU=1. The build reports a chunk-size advisory for the WebGL application.
+- Added fixtures for ceiling clipping, walk headroom, jamb and open-leaf clearance, carrying posture, stairs, fitted table and sofa outlines, palette clustering and invalid material slots. Browser tests verify that an embedded PNG on a two-material Meshopt model survives import and a slot edit persists across export, clean import and reload. The scenario checks slot values and reset, without asserting pixel identity.
+- Browser tests also exercise Arabic numeric input and font loading, photo finish preview and undo, high-quality ceiling preview and saved fall direction. Inspected the Arabic interface and plan on desktop and at an emulated 390 × 844. No physical phone was tested.
+- For the Windows build, run the commands below with the scene and executable in release/0.3.0. The isolated startup check also loads Cairo, initializes Meshopt WebAssembly, saves a burst of edits and requests normal window close. The archive test and extracted-program check do not modify the user's installed applications.
+- Chromium 147.0.7727.15 with ANGLE Direct3D 11 and an RTX 3050 Laptop GPU, 1920 × 1080, five seconds per action on Garden Apartment. Balanced measured 100.1 / 100.1 / 100.0 browser callbacks per second for still / orbit / drag. High measured 99.7 / 100.2 / 100.2. These are requestAnimationFrame samples with metrics enabled, not a guarantee of displayed frame rates or other hardware performance.
 Run pnpm check, pnpm build and pnpm e2e in order. Install Chromium via pnpm exec playwright install chromium when absent. Playwright runs against the built Vite preview on 127.0.0.1:5187. Software WebGL is allowed for functional checks. Do not use it to certify GPU frame rate.
 
 Milestone 1 checks use an empty project and a 4 × 5 m clear room. Verify 20 m², 90 cm door, 150 cm window, solid wall intervals, rotated/recolored sofa, price, IndexedDB reload, undo/redo, .dar export and clean-context import. A separate pointer test covers plan drag and history. Inspect %TEMP%/dar-1366.png, dar-1920.png, dar-plan.png and dar-room.png. The browser plugin was unavailable, so validation uses local Chromium with Playwright. GPU ReadPixels warnings associated with headless capture are filtered. The benchmark scene is Garden Apartment. Open Settings and enable live metrics for an interactive sample. See the hardware measurements below.
@@ -35,7 +43,7 @@ Vitest and Testing Library cover conversions, geometry and network mutations, su
 
 The screenshot review found an unsupported sofa leg, a floor tiling gap, a preview that ignored recoloring, a premature Konva mount, a clipped compact title and a hidden total in print styles. Each was corrected. Detail, lighting, model count and layout intentionally differ from the supplied photorealistic concept. Captures are local test outputs outside the checkout.
 
-The final suite also verifies entrance reachability with a blocked connecting door, wider footprint and closed entry. A named-snapshot scenario verifies independent purchase totals, restored color and undo in the current project. The expanded run passed 28 Vitest tests and 16 Chromium scenarios using `$env:DAR_GPU=1` with `pnpm e2e`. New tests exercise wall locks, stepped widths, selection, delivery, concurrent saves, portable textures, Arabic input, camera recall, viewport and GLB output, cabinet layout, lighting and backup recovery.
+The final suite also verifies entrance reachability with a blocked connecting door, wider footprint and closed entry. A named-snapshot scenario verifies independent purchase totals, restored color and undo in the current project. The 0.2.0 run passed 28 Vitest tests and 16 Chromium scenarios using `$env:DAR_GPU=1` with `pnpm e2e`. New tests exercise wall locks, stepped widths, selection, delivery, concurrent saves, portable textures, Arabic input, camera recall, viewport and GLB output, cabinet layout, lighting and backup recovery.
 
 ## Windows and Cycles
 

@@ -11,6 +11,25 @@ export function bounds(pts: Point[]) {
     y = Math.min(...ys)
   return { x, y, w: Math.max(...xs) - x, d: Math.max(...ys) - y }
 }
+export function ceilingPlane(p: Project, r: Room) {
+  const b = bounds(corners(p, r))
+  const high =
+    Math.max(
+      ...r.loop.map((v, i) => {
+        const w = edge(p, v, r.loop[(i + 1) % r.loop.length])
+        return w.e + w.h
+      }),
+    ) - (r.drop ?? 0)
+  const { axis, fall } = r.slope ?? { axis: 'East', fall: 0 }
+  const horizontal = axis === 'East' || axis === 'West'
+  const span = Math.max(1, horizontal ? b.w : b.d)
+  const gradient = fall / span
+  function at(q: Point) {
+    const dist = horizontal ? q.x - b.x : q.y - b.y
+    return high - gradient * (axis === 'East' || axis === 'South' ? dist : span - dist)
+  }
+  return { at, min: high - fall, high, gradient, factor: Math.hypot(1, gradient) }
+}
 export function line(p: Project, w: Wall) {
   const a = p.vertices.find((v) => v.id === w.a),
     b = p.vertices.find((v) => v.id === w.b)
@@ -112,13 +131,7 @@ export function validate(p: Project) {
   if (p.rooms.length !== actual.size) throw Error('Room count does not match the wall network')
   for (const r of p.rooms) {
     if (!actual.delete(loopKey(r.loop))) throw Error('Invalid room boundary')
-    if (
-      (r.drop ?? 0) >=
-      Math.max(
-        ...p.walls.filter((w) => r.loop.includes(w.a) && r.loop.includes(w.b)).map((w) => w.h + w.e),
-      )
-    )
-      throw Error('Ceiling must be above the floor')
+    if (ceilingPlane(p, r).min <= 0) throw Error('Ceiling must be above the floor')
     assertInterior(interior(p, r), corners(p, r))
     if (new Set(r.loop).size !== r.loop.length || net(p, r) <= 0) throw Error('Invalid room polygon')
   }

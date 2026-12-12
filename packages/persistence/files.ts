@@ -1,11 +1,12 @@
 import { uid, type Project } from '@dar/domain'
 import { hydrate } from './assets'
 import { assetIds, library, pack, unpack } from './index'
-function inspect(bytes: Uint8Array) {
+export function inspect(bytes: Uint8Array, dimension?: (pixels: number) => void) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length)
   function size(w: number, h: number) {
     if (!w || !h || w * h > 24000000 || Math.max(w, h) > 10000)
       throw Error('Image exceeds the 24 megapixel or 10,000 px limit')
+    dimension?.(w * h)
   }
   if (bytes.length > 24 && view.getUint32(0) === 0x89504e47 && view.getUint32(4) === 0x0d0a1a0a) {
     size(view.getUint32(16), view.getUint32(20))
@@ -60,7 +61,7 @@ export async function importPortable(bytes: Uint8Array) {
     },
     models,
   )
-  await hydrate(p, models)
+  await hydrate(p, library.models, models)
   if (p.reference && image) p.reference.id = (await storeImage(image)).id
   p.id = uid()
   return p

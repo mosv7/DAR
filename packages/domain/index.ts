@@ -35,6 +35,9 @@ const room = z.strictObject({
   loop: z.array(id).min(3),
   floor: id,
   ceiling: color,
+  slope: z
+    .strictObject({ fall: z.int().min(0).max(5000), axis: z.enum(['East', 'West', 'North', 'South']) })
+    .optional(),
   drop: z.int().min(0).max(1000).optional(),
   repeat: z.number().min(0.1).max(10).optional(),
   rotation: z.number().optional(),
@@ -44,6 +47,17 @@ const item = z.strictObject({
   brand: z.string().max(200).optional(),
   supplier: z.string().max(200).optional(),
   quantity: z.int().min(1).max(10000).optional(),
+  parts: z
+    .array(
+      z.strictObject({
+        slot: z.int().min(0).max(127),
+        color,
+        roughness: z.number().min(0).max(1),
+        metalness: z.number().min(0).max(1),
+      }),
+    )
+    .max(128)
+    .optional(),
   texture: z
     .string()
     .regex(/^texture-[a-f0-9]{64}$/)

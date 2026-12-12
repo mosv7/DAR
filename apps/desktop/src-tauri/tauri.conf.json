@@ -1,6 +1,6 @@
 {
   "productName": "DAR Studio",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "identifier": "studio.dar.planner",
   "build": {
     "frontendDist": "../../../dist",
@@ -20,7 +20,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self' ipc: http://ipc.localhost; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost data: blob:"
+      "csp": "default-src 'self' ipc: http://ipc.localhost; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost data: blob:"
     }
   },
   "bundle": {

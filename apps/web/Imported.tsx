@@ -45,7 +45,7 @@ export function Imported() {
       />
       <p>
         {tr(
-          'Static triangle meshes with embedded buffers, up to 8 MB. Exclude textures, animations and external files.',
+          'Static GLB or glTF with embedded PNG or JPEG and Meshopt, up to 8 MB. No external files.',
         )}{' '}
       </p>
       {definition && dims && (

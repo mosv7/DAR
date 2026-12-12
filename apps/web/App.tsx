@@ -1,3 +1,4 @@
+import { installCloseGuard } from './lifecycle'
 import { tr, arabic } from '@dar/i18n'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import {
@@ -114,7 +115,13 @@ function Divider({ side }: { side: 'left' | 'right' }) {
 export default function App() {
   const { mode, status, full, message, inspector, selected, panel } = useStudio()
   useEffect(() => {
-    void start().then(() => {
+    const unlisten = installCloseGuard()
+    void start().then(async () => {
+      try {
+        await unlisten
+      } catch (error) {
+        console.error(error)
+      }
       void import('./nativeCheck').then((m) => m.nativeCheck())
       if (innerWidth < 931) set({ panel: false, inspector: false })
     })
@@ -135,8 +142,18 @@ export default function App() {
         set({ tool: 'Select', anchor: undefined, full: false, selected: '', extra: [] })
       else if (k === 'f') fit()
     }
+    const compact = window.matchMedia('(max-width:930px)')
+    const layout = () => set({ panel: !compact.matches, inspector: !compact.matches })
+    compact.addEventListener('change', layout)
     window.addEventListener('keydown', keys)
-    return () => window.removeEventListener('keydown', keys)
+    return () => {
+      void unlisten.then(
+        (f) => f(),
+        () => {},
+      )
+      window.removeEventListener('keydown', keys)
+      compact.removeEventListener('change', layout)
+    }
   }, [])
   if (status === 'Opening') return null
   const zoom = (detail: number) => window.dispatchEvent(new CustomEvent('darzoom', { detail }))

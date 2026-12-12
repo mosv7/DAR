@@ -1,3 +1,4 @@
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { tr } from '@dar/i18n'
 import { sun, temperature } from '@dar/lighting'
 import { uid } from '@dar/domain'
@@ -20,7 +21,7 @@ import { meters as m, rad, inUnit, type Point, type Item } from '@dar/domain'
 import { bounds } from '@dar/geometry'
 import { make } from '@dar/furniture'
 import { surfaceHeight } from '@dar/spatial-analysis/footprints'
-import { buildModel, surface } from '@dar/furniture/models'
+import { buildModel, modelSurface } from '@dar/furniture/models'
 import { pattern } from '@dar/materials'
 import { edit, get, place, select, set, useStudio } from '@dar/editor-core'
 import { transform } from '@dar/editor-core'
@@ -32,6 +33,70 @@ function project(ray: T.Ray) {
 }
 type Controls = { enabled: boolean; target: T.Vector3; update: () => void }
 type Orbit = MutableRefObject<Controls | null>
+function StudioReflections({ strength }: { strength: number }) {
+  const { scene, gl, invalidate } = useThree()
+  useEffect(() => {
+    const generator = new T.PMREMGenerator(gl)
+    const room = new RoomEnvironment()
+    const map = generator.fromScene(room, 0.045)
+    const prev = scene.environment
+    scene.environment = map.texture
+    room.dispose()
+    generator.dispose()
+    invalidate()
+    return () => {
+      scene.environment = prev
+      map.dispose()
+      invalidate()
+    }
+  }, [gl, scene, invalidate])
+  useEffect(() => {
+    const prev = scene.environmentIntensity
+    scene.environmentIntensity = strength
+    invalidate()
+    return () => {
+      scene.environmentIntensity = prev
+    }
+  }, [strength, scene, invalidate])
+  return null
+}
+function Fixture({ i, h, w }: { i: Item; h: number; w: number }) {
+  const target = useMemo(() => new T.Object3D(), [])
+  if (!i.light) return null
+  const intensity = i.light.lumens / 100,
+    color = temperature(i.light.kelvin),
+    y = i.e > 1800 ? -0.06 : h + 0.06
+  if (i.model === 'spot')
+    return (
+      <>
+        <primitive object={target} position-y={y - 1} />
+        <spotLight
+          target={target}
+          position-y={y}
+          color={color}
+          angle={0.5}
+          penumbra={0.65}
+          intensity={intensity * 2}
+          distance={7}
+        />
+      </>
+    )
+  if (i.model === 'led')
+    return (
+      <>
+        {[-1, 0, 1].map((k) => (
+          <pointLight
+            key={k}
+            position={[w * k * 0.35, y, 0]}
+            color={color}
+            intensity={intensity / 3}
+            distance={4}
+          />
+        ))}
+      </>
+    )
+  return <pointLight color={color} intensity={intensity} distance={7} position-y={y} />
+}
 const Furniture = memo(function Furniture({
   item: i,
   selected,
@@ -91,7 +156,7 @@ const Furniture = memo(function Furniture({
     <group position={[m(i.x), m(i.e), m(i.y)]} rotation-y={-rad(i.angle)} ref={root}>
       <mesh
         geometry={buildModel(i.model, i.finish, i.cabinet)}
-        material={surface(i.roughness, i.metalness, i.texture, i.textureScale, i.mapping, i.opacity)}
+        material={modelSurface(i.model, i)}
         scale={[w, h, d]}
         castShadow
         receiveShadow
@@ -101,14 +166,7 @@ const Furniture = memo(function Furniture({
         onPointerUp={up}
         onClick={(e) => e.stopPropagation()}
       />
-      {i.light && i.light.lumens > 0 && (
-        <pointLight
-          color={temperature(i.light.kelvin)}
-          intensity={i.light.lumens / 100}
-          distance={7}
-          position-y={i.e > 1800 ? -0.06 : h + 0.06}
-        />
-      )}
+      {i.light && i.light.lumens > 0 && <Fixture i={i} h={h} w={w} />}
       {i.model !== 'rug' && i.e < 100 && (
         <mesh position-y={0.022} rotation-x={-Math.PI / 2} raycast={() => null}>
           <planeGeometry args={[w * 1.72, d * 1.75]} />
@@ -368,6 +426,9 @@ function Scene({
           minZoom={0.1}
           maxZoom={1200}
         />
+      )}
+      {resolution === 4096 && (
+        <StudioReflections strength={solar ? 0.045 + Math.max(0, solar.y) * 0.21 : 0.24} />
       )}
       <hemisphereLight
         intensity={solar ? 0.14 + Math.max(0, solar.y) * 1.8 : 1.67}

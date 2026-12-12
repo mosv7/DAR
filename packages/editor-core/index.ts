@@ -256,6 +256,13 @@ export function remove() {
   })
 }
 let pending = Promise.resolve()
+export async function flushSaves() {
+  let current
+  do {
+    current = pending
+    await current
+  } while (current !== pending)
+}
 export function save(p = get().p) {
   set({ status: 'Saving…' })
   pending = pending

@@ -21,37 +21,87 @@ export function footprint(i: Item) {
     y: i.y + (u * i.w * s + v * i.d * c) / 2,
   }))
 }
+// Convex pieces in plan coordinates. Ellipse edges are tangent to the top,
+// so a coarse outline never understates clearance near a round table.
+export function outlines(i: Item): Point[][] {
+  const c = Math.cos(rad(i.angle)),
+    s = Math.sin(rad(i.angle))
+  const point = (u: number, v: number) => ({
+    x: i.x + u * i.w * c - v * i.d * s,
+    y: i.y + u * i.w * s + v * i.d * c,
+  })
+  if (['dining', 'side', 'coffee'].includes(i.model)) {
+    const n = 32,
+      r = 0.5 / Math.cos(Math.PI / n)
+    return [
+      Array.from({ length: n }, (_, k) => {
+        const a = ((2 * k + 1) * Math.PI) / n
+        return point(r * Math.cos(a), r * Math.sin(a))
+      }),
+    ]
+  }
+  if (i.model === 'sofa')
+    return [
+      [point(-0.5, -0.5), point(0.5, -0.5), point(0.5, 0.21), point(-0.5, 0.21)],
+      [point(0.16, 0.21), point(0.5, 0.21), point(0.5, 0.5), point(0.16, 0.5)],
+    ]
+  return [footprint(i)]
+}
+export function overlap(a: Point[], b: Point[]) {
+  let depth = Infinity
+  for (const poly of [a, b])
+    for (let k = 0; k < poly.length; k++) {
+      const p = poly[k],
+        q = poly[(k + 1) % poly.length]
+      const dx = q.x - p.x,
+        dy = q.y - p.y,
+        len = Math.hypot(dx, dy)
+      if (!len) continue
+      const value = (v: Point) => (v.x * dy - v.y * dx) / len
+      const x = a.map(value),
+        y = b.map(value)
+      depth = Math.min(depth, Math.max(...x) - Math.min(...y), Math.max(...y) - Math.min(...x))
+      if (depth < 0.001) return 0
+    }
+  return depth
+}
 export function penetration(i: Item, j: Item) {
   if (i.model === 'rug' || j.model === 'rug' || i.e + i.h <= j.e || j.e + j.h <= i.e) return 0
-  let depth = Infinity
-  for (const a of [i.angle, i.angle + 90, j.angle, j.angle + 90]) {
-    const c = Math.cos(rad(a)),
-      s = Math.sin(rad(a))
-    const project = (q: Point) => q.x * c + q.y * s
-    const x = footprint(i).map(project),
-      y = footprint(j).map(project)
-    depth = Math.min(depth, Math.max(...x) - Math.min(...y), Math.max(...y) - Math.min(...x))
+  const a = outlines(i),
+    b = outlines(j)
+  return Math.max(...a.flatMap((x) => b.map((y) => overlap(x, y))))
+}
+export function pointGap(poly: Point[], q: Point) {
+  if (inside(poly, q)) return 0
+  let gap = Infinity
+  for (let k = 0; k < poly.length; k++) {
+    const a = poly[k],
+      b = poly[(k + 1) % poly.length],
+      dx = b.x - a.x,
+      dy = b.y - a.y
+    const t = Math.max(0, Math.min(1, ((q.x - a.x) * dx + (q.y - a.y) * dy) / (dx * dx + dy * dy || 1)))
+    gap = Math.min(gap, Math.hypot(q.x - a.x - t * dx, q.y - a.y - t * dy))
   }
-  return depth < 0.001 ? 0 : depth
+  return gap
 }
 export function separation(i: Item, j: Item) {
-  if (penetration(i, j) > 0) return 0
-  function nearest(p: Item, target: Item) {
-    return Math.min(
-      ...footprint(p).map((q) => {
-        const t = local(target, q)
-        return Math.hypot(
-          Math.max(0, Math.abs(t.x) - target.w / 2),
-          Math.max(0, Math.abs(t.y) - target.d / 2),
-        )
-      }),
-    )
-  }
-  return Math.min(nearest(i, j), nearest(j, i))
+  const a = outlines(i),
+    b = outlines(j)
+  let gap = Infinity
+  for (const x of a)
+    for (const y of b) {
+      if (overlap(x, y) > 0) return 0
+      gap = Math.min(gap, ...x.map((p) => pointGap(y, p)), ...y.map((p) => pointGap(x, p)))
+    }
+  return gap
 }
 export function outside(p: Project, i: Item) {
   const rooms = p.rooms.map((r) => interior(p, r))
-  return !rooms.some((pts) => footprint(i).every((q) => inside(pts, q)))
+  return !rooms.some((pts) =>
+    outlines(i)
+      .flat()
+      .every((q) => inside(pts, q)),
+  )
 }
 export const supports = [
   'desk',

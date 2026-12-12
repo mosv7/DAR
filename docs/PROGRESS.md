@@ -48,9 +48,20 @@ The sections above record the earlier browser-only milestones. The current distr
 
 The strict build and automated checks are recorded in [TESTING.md](TESTING.md). Local deliverables live in the ignored release directory. The browser preview uses http://127.0.0.1:5191/. Keep that origin to reopen browser data. Recreate the preview with `pnpm preview --host 127.0.0.1 --port 5191 --strictPort` after building.
 
+## Windows 0.3.0 · 2026-12-12
+
+- Bundled Cairo Variable for Arabic controls and plan text, extended diagnostic translations and fixed the compact layout at the sidebar breakpoint.
+- Added embedded PNG/JPEG and Meshopt import with bounded allocation, per-material editing, portable slot validation, and local reference-photo palettes with preview and undo.
+- Added sloping ceilings, inclined quantities, clipped wall paint, walk headroom and a room preview. The plan now distinguishes oval tables and the chaise. Walk and overlap tests use fitted table and sofa outlines.
+- Delivery checks three carrying postures, jambs and open leaves. A separate straight-flight estimator checks a square landing, pitch, overhead clearance and usable width.
+- Improved spot and strip illumination, environment reflections for High and above, mirror geometry and contact artifacts in Blender. The Cycles material graph skips repeat ray hits less than 0.05 mm away without changing saved geometry.
+- A normal desktop close waits for queued saves. Browser navigation requests confirmation during pending or failed saves. Separated storage validation and injected the asset store after a startup regression in the production build. Rebuilt and repeated browser and packaged-app tests.
+
+Local outputs are under release/0.3.0. The previous release remains separate because a user session was open during this build.
+
 ## Next implementation steps
 
-1. Run a clean Windows VM install, update and uninstall with WebView2 present. Test save-dialog cancellation, non-ASCII paths and crash recovery across process restarts. Sign release binaries only with an authorized certificate.
-2. Add non-rectangular collision fixtures, swept door leaves in the delivery planner and tilted-load tests before broadening delivery guidance.
-3. Improve final-render seams at touching faces, extend the validated importer to embedded image buffers with bounded decode budgets and support separately editable submesh slots. Keep the GLB importer and exporter limitations visible.
-4. Translate remaining technical diagnostics, check long Arabic labels on compact layouts and profile substantially larger catalogs. Add further ceiling shapes and finish schedules. Optional external AI stays deferred. Route future user-approved changes through validated, reversible editor commands.
+1. Exercise installation, update, cancellation, uninstall and crash recovery on a disposable Windows VM. Sign only with an authorized certificate. The local checks cover executable launch and extraction, without changing the installed system.
+2. Add irregular imported-object footprints and continuously rotating loads. The current delivery guide checks a fixed posture on a discrete grid, and the flight estimate is manual. It does not certify safe delivery.
+3. Treat nested islands and watertight CAD solids as separate geometry work. Add corresponding area, import and undo tests before enabling them. Validate larger catalogs on lower-end GPUs.
+4. Keep external AI optional and deferred. Future proposals must be explicit, previewed and applied through validated, reversible commands.

@@ -10,6 +10,49 @@ const black = '#302b25',
   ivory = '#fbf2e5',
   wood = '#92603c',
   brass = '#bd9052'
+export const originalMaterials = new Map<string, T.MeshStandardMaterial[]>()
+const importedMaterials = new Map<string, T.MeshStandardMaterial[]>()
+type SurfaceSpec = Partial<
+  Pick<Item, 'parts' | 'opacity' | 'roughness' | 'metalness' | 'mapping' | 'texture' | 'textureScale'>
+>
+export function modelSurface(id: string, spec: SurfaceSpec) {
+  const { roughness, metalness, texture: tex, textureScale: scale, mapping, opacity, parts } = spec
+  const originals = originalMaterials.get(id)
+  if (!originals) return surface(roughness, metalness, tex, scale, mapping, opacity)
+  const key = id + JSON.stringify([roughness, metalness, tex, scale, mapping, opacity, parts])
+  const cached = importedMaterials.get(key)
+  if (cached) return cached
+  const list = originals.map((source, slot) => {
+    const override = parts?.find((p) => p.slot === slot)
+    const mat = source.clone()
+    mat.vertexColors = true
+    if (override) mat.color.set(override.color)
+    mat.roughness = override?.roughness ?? roughness ?? mat.roughness
+    mat.metalness = override?.metalness ?? metalness ?? mat.metalness
+    if (opacity !== undefined) {
+      mat.opacity = opacity
+      mat.transparent = opacity < 1
+      mat.depthWrite = !mat.transparent
+    }
+    if (tex || mapping || scale) {
+      const custom = surface(roughness, metalness, tex, scale, mapping, opacity)
+      if (tex) mat.map = custom.map
+      else if (mat.map) {
+        const map = mat.map.clone()
+        map.repeat.multiplyScalar(scale ?? 1)
+        map.rotation += ((mapping?.angle ?? 0) * Math.PI) / 180
+        map.offset.x += mapping?.x ?? 0
+        map.offset.y += mapping?.y ?? 0
+        map.needsUpdate = true
+        mat.map = map
+      }
+      if (mapping?.normal) mat.normalMap = custom.normalMap
+    }
+    return mat
+  })
+  importedMaterials.set(key, list)
+  return list
+}
 export const sourceMeshes = new Map<string, T.BufferGeometry>()
 const geometryCache = new Map<string, T.BufferGeometry>()
 export function buildModel(id: string, finish: string, cabinet?: Item['cabinet']) {
@@ -170,7 +213,16 @@ export function buildModel(id: string, finish: string, cabinet?: Item['cabinet']
       ] as const) {
         box(c, 0, (h - w / 2 + inset) / 2, inset, w - 2 * inset, h - w / 2 - inset, 0.024)
         add(
-          new T.CylinderGeometry(w / 2 - inset, w / 2 - inset, 0.024, 40),
+          new T.CylinderGeometry(
+            w / 2 - inset,
+            w / 2 - inset,
+            0.024,
+            40,
+            1,
+            false,
+            Math.PI / 2,
+            Math.PI,
+          ),
           c,
           0,
           h - w / 2,

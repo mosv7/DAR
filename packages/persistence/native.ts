@@ -1,7 +1,7 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import type { Project } from '@dar/domain'
 import { hydrate } from './assets'
-import { restore, type StoragePort } from './index'
+import { restore, type StoragePort } from './validation'
 export const desktop = typeof window !== 'undefined' && isTauri()
 type Snapshot = { owner: string; name: string; id: string; project: Project }
 function run<T>(op: string, kind: string, id: string, arg: unknown = null) {
@@ -55,7 +55,7 @@ export class NativeLibrary implements StoragePort {
   }
   async load(id: string) {
     const row = await run<{ data: unknown; revision: number }>('read', 'designs', id)
-    const p = await hydrate(restore(row.data))
+    const p = await hydrate(restore(row.data), this.models)
     this.revisions.set(id, row.revision)
     return p
   }
@@ -64,7 +64,7 @@ export class NativeLibrary implements StoragePort {
   }
   async previous(id: string) {
     const row = await run<{ data: unknown } | null>('backup', 'designs', id)
-    return row ? hydrate(restore(row.data)) : undefined
+    return row ? hydrate(restore(row.data), this.models) : undefined
   }
   recent() {
     return run<{ id: string; name: string }[]>('list', 'designs', '')
