@@ -1,10 +1,11 @@
 import {useEffect,useState} from 'react'
 import {ChevronDown,Copy,Ellipsis,Lock,LockKeyholeOpen,PanelRightClose,RotateCcw,RotateCw,Trash2} from 'lucide-react'
 import {catalog,colors} from '@dar/furniture'
-import {addOpening,bounds,holes,interior,line,net} from '@dar/geometry'
+import {join,perimeter,resizeWall,reverse} from '@dar/geometry/network'
+import {area,corners,split,addOpening,bounds,holes,interior,line,net} from '@dar/geometry'
 import {gaps} from '@dar/spatial-analysis'
 import {edit,duplicate,remove,select,set,useStudio} from '@dar/editor-core'
-import {inUnit,type Item,type Project,type Opening,type Wall} from '@dar/domain'
+import {rad,inUnit,type Item,type Project,type Opening,type Wall} from '@dar/domain'
 import {Menu,Field,Action,TextField} from './Controls'
 function InspectorTitle({name,item,deletable}:{name:string;item?:Item;deletable?:boolean}){
  return <div className="spread"><h2>{name}</h2><Menu label="Object actions" trigger={<Ellipsis/>}>
@@ -54,8 +55,11 @@ function ObjectPanel({p,i}:{p:Project;i:Item}){
 function WallPanel({p,w}:{p:Project;w:Wall}){
  const {angle,len}=line(p,w)
  const patch=(values:Partial<Wall>)=>edit(p=>{Object.assign(p.walls.find(a=>a.id===w.id)!,values)})
- return <><InspectorTitle name="Wall"/><section><h3>Dimensions</h3><div className="row"><Field label="Length" value={Math.round(len)} disabled change={()=>{}}/><Field label="Angle" raw="°" value={Math.round(angle*180/Math.PI)} disabled change={()=>{}}/></div>
+ return <><InspectorTitle name="Wall" deletable/><section><h3>Dimensions</h3><div className="row"><Field label="Length" value={Math.round(len)} change={n=>edit(p=>{if(n<=0)throw Error('Enter a positive wall length');resizeWall(p,w,n,angle)})}/><Field label="Angle" raw="°" value={Math.round(angle*180/Math.PI)} change={n=>edit(p=>resizeWall(p,w,len,rad(n)))}/></div>
  <div className="row"><Field label="Thickness" value={w.t} change={t=>patch({t})}/><Field label="Height" value={w.h} change={h=>patch({h})}/></div>
+ <button className="wide" onClick={()=>edit(p=>reverse(p,p.walls.find(v=>v.id===w.id)!))}>Reverse direction</button>
+ <button className="wide" onClick={()=>edit(p=>{const pt=line(p,w).point(len/2);split(p,p.walls.find(v=>v.id===w.id)!,{x:Math.round(pt.x),y:Math.round(pt.y)},.71)})}>Split at midpoint</button>
+ {([w.a,w.b]).map((id,j)=><button key={id} className="wide" onClick={()=>edit(p=>join(p,p.vertices.find(v=>v.id===id)!))}>Join at {j?'end':'start'}</button>)}
  </section><section><h3>Wall faces</h3>{(['left','right'] as const).map(k=><label key={k} className="spread">{k==='left'?'Left':'Right'} finish<input type="color" value={w[k]} onChange={e=>patch({[k]:e.target.value})}/></label>)}</section>
  <section><h3>Openings</h3>{holes(p,w).map(o=><button className="action" key={o.id} onClick={()=>select(o.id)}>{o.kind} · {o.w} mm</button>)}
  {(['door','window'] as const).map(kind=><button className="wide" key={kind} onClick={()=>edit(p=>addOpening(p,w,kind).id)}>Add {kind}</button>)}</section></>
@@ -77,8 +81,8 @@ export function Inspector(){
  {i?<ObjectPanel key={i.id} p={p} i={i}/>:w?<WallPanel p={p} w={w}/>:o?<OpeningPanel o={o}/>:r?<><InspectorTitle name={r.name} deletable/><section>
  <TextField label="Room name" value={r.name} change={name=>edit(p=>{p.rooms.find(r=>r.id===id)!.name=name})}/>
  <h3>Net floor area</h3><strong>{net(p,r).toFixed(2)} m²</strong>
- <p>{inUnit(b.w,unit)} × {inUnit(b.d,unit)} {unit} inside</p>
- <p>Perimeter · {((b.w+b.d)*.002).toFixed(2)} m</p>
+ <p>Gross · {(area(corners(p,r))/1e6).toFixed(2)} m²</p><p>{inUnit(Math.round(b.w),unit)} × {inUnit(Math.round(b.d),unit)} {unit} inner bounds</p>
+ <p>Perimeter · {(perimeter(pts)/1000).toFixed(2)} m</p>
  <label>Flooring<select value={r.floor} onChange={e=>edit(p=>{p.rooms.find(t=>t.id===id)!.floor=e.target.value})}>{['Oak','Walnut','Stone','Tile'].map(f=><option key={f}>{f}</option>)}</select></label>
  </section><section><h3>Walls</h3>{p.walls.filter(w=>r.loop.includes(w.a)&&r.loop.includes(w.b)).map((w,j)=><button key={w.id} className="action" onClick={()=>select(w.id)}>Wall {j+1} · {inUnit(Math.round(line(p,w).len),unit)} {unit}</button>)}</section></>:<><InspectorTitle name="Apartment"/><section><h3>Net floor area</h3><strong>{p.rooms.reduce((s,r)=>s+net(p,r),0).toFixed(2)} m²</strong><p>{p.rooms.length} rooms · {p.items.length} objects</p></section></>}
  <section><h3>Furniture subtotal</h3><b>{p.items.reduce((s,i)=>s+(i.price??0),0).toLocaleString('en-US')} EGP</b>

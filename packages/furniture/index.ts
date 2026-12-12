@@ -4,6 +4,8 @@ type Definition={id:string,name:string,w:number,d:number,h:number,finish:string,
 function model(id:string,name:string,w:number,d:number,h:number,finish:string,category='Furniture'):Definition{return {id,name,w,d,h,finish,category}}
 const oak='#b28560',walnut='#885334',linen=colors[0]
 export const catalog=[
+ model('column','Column',350,350,2800,'#efe3d0','Architecture'),
+ model('beam','Beam',3500,250,400,'#efe3d0','Architecture'),
  model('sofa','Linen sofa',2400,1550,820,colors[2]),
  model('chair','Bouclé armchair',850,850,800,linen),
  model('coffee','Travertine table',1100,750,395,'#dbc2a4'),
@@ -32,5 +34,5 @@ export function make(model:string,x:number,y:number,angle=0,e?:number):Item{
  const def=catalog.find(d=>d.id===model)
  if(!def)throw Error('Unsupported model '+model)
  const {name,w,d,h,finish}=def
- return {id:uid(),name,w,d,h,finish,x,y,angle,e:e??(model==='tv'?800:model==='art'?1400:0),model,locked:false,price:null,url:''}
+ return {id:uid(),name,w,d,h,finish,x,y,angle,e:e??(model==='beam'?2400:model==='tv'?800:model==='art'?1400:0),model,locked:false,price:null,url:''}
 }

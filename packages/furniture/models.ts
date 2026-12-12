@@ -39,6 +39,7 @@ export function buildModel(id:string,finish:string){
  }
  const f=finish
  switch(id){
+ case 'column':case 'beam':box(f,0,h/2,0,w,h,d,.002);break
  case 'sofa':
  for(const s of [-1,1]){cyl(black,s*1.04,.056,-.643,.035,.112);cyl(black,s*1.04,.056,s===1?.611:.083,.035,.112)}
  box(f,0,.205,-.285,2.36,.26,.94,.055)

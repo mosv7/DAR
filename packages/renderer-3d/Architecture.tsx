@@ -19,7 +19,7 @@ function Frame({o,t,active,limit}:{o:Opening;t:number;active:boolean;limit:numbe
  <Block y={.02} w={w+.035} h={.04} d={t+.115} color="#f4ecdd"/>
  <Block y={h/2} h={h} w={.032} d={.056} color={c}/>
  <mesh position={[0,h/2,0]}><boxGeometry args={[w,h,.01]}/><meshStandardMaterial transparent opacity={.16} depthWrite={false} color="#94bcc5"/></mesh>
- </>:<group position={[-w/2+.04,0,0]} rotation-y={o.open?(o.flip?1:-1)*Math.PI/2:0}>
+ </>:<group position={[(o.hingeEnd?1:-1)*(w/2-.04),0,0]} rotation-y={o.open?(o.flip?1:-1)*Math.PI/2:o.hingeEnd?Math.PI:0}>
  <Block x={(w-.08)/2} y={h/2} h={h-.05} w={w-.08} d={.048} color={c}/>
  {h>1&&<Block x={w-.174} y={1} h={.035} w={.12} d={.145} color="#c3965a"/>}
  </group>}
@@ -33,7 +33,7 @@ function Structure({p,w,selected,low}:{p:Project;w:Wall;selected:string;low:bool
  const x=m((end+start)/2),width=m(end-start)
  return <group key={i}>
  <Block x={x} y={m((top+bottom)/2)} w={width} h={m(top-bottom)} d={t} color={active?'#329994':w.left} faces={active?['#44a9a5','#44a9a5']:[w.right,w.left]}/>
- {!bottom&&[-1,1].map(s=><mesh key={s} position={[x,.004,s*(t/2+.205)]} rotation={[-Math.PI/2,0,s===1?0:Math.PI]} raycast={()=>null}>
+ {!bottom&&[-1,1].filter(s=>p.rooms.some(r=>r.loop.some((id,j)=>id===(s===1?w.a:w.b)&&r.loop[(j+1)%r.loop.length]===(s===1?w.b:w.a)))).map(s=><mesh key={s} position={[x,.004,s*(t/2+.205)]} rotation={[-Math.PI/2,0,s===1?0:Math.PI]} raycast={()=>null}>
  <planeGeometry args={[width,.41]}/><meshBasicMaterial transparent map={pattern('edge')} depthWrite={false}/>
  </mesh>)}
  {!bottom&&<Block x={x} y={.052} w={width} h={.104} d={t+.026} color="#d3bfa4"/>}
@@ -52,10 +52,10 @@ function Floor({p,r,active}:{p:Project;r:Room;active:boolean}){
  </group>
 }
 export const Architecture=memo(function Architecture({p,selected,cut}:Props){
- const front=Math.max(...p.vertices.map(v=>v.y))
+ const back=Math.min(...p.vertices.map(v=>v.y)),front=Math.max(...p.vertices.map(v=>v.y))-back
  function low(w:Wall){
  const {a,b}=line(p,w)
- return cut&&((Math.min(a.y,b.y)>front*.44&&Math.abs(a.x-b.x)>Math.abs(a.y-b.y))||Math.min(a.y,b.y)>front*.77)
+ return cut&&((Math.min(a.y,b.y)-back>front*.44&&Math.abs(a.x-b.x)>Math.abs(a.y-b.y))||Math.min(a.y,b.y)-back>front*.77)
  }
  return <group>
  {p.rooms.map(r=><Floor key={r.id} p={p} r={r} active={selected===r.id}/>)}

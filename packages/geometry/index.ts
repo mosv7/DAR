@@ -1,3 +1,4 @@
+import {assertInterior,assertPlanar,faces} from './network'
 import {schema,uid,type Point,type Wall,type Opening,type Room,type Project} from '@dar/domain'
 export const thickness=160
 export const distance=(a:Point,b:Point)=>Math.hypot(b.x-a.x,b.y-a.y)
@@ -39,6 +40,7 @@ export function validate(p:Project){
  if(!parsed.success)throw Error('Invalid project field '+parsed.error.issues[0].path.join('.'))
  const ids=[p.id,p.level,...[...p.vertices,...p.walls,...p.openings,...p.rooms,...p.items].map(v=>v.id)]
  if(new Set(ids).size!==ids.length)throw Error('Duplicate identifiers')
+ if(p.rooms.reduce((sum,r)=>sum+r.loop.length,0)>p.walls.length*2)throw Error('Excessive room boundaries')
  if(new Set(p.vertices.map(v=>v.x+','+v.y)).size!==p.vertices.length)throw Error('Vertices must be shared')
  for(const o of p.openings)if(!p.walls.some(w=>w.id===o.wall))throw Error('Missing host wall')
  const edges=new Set<string>()
@@ -54,20 +56,26 @@ export function validate(p:Project){
  end=s+o.w
  }
  }
+ assertPlanar(p)
+ const loopKey=(loop:string[])=>JSON.stringify([...loop].sort())
+ const actual=new Set(faces(p).map(loopKey))
+ if(p.rooms.length!==actual.size)throw Error('Room count does not match the wall network')
  for(const r of p.rooms){
+ if(!actual.delete(loopKey(r.loop)))throw Error('Invalid room boundary')
+ assertInterior(interior(p,r),corners(p,r))
  if(new Set(r.loop).size!==r.loop.length||net(p,r)<=0)throw Error('Invalid room polygon')
  }
  return p
 }
 export const holes=(p:Project,w:Wall)=>p.openings.filter(o=>o.wall===w.id).sort((a,b)=>a.at-b.at)
-function vertex(p:Project,q:Point){
+export function vertex(p:Project,q:Point){
  const existing=p.vertices.find(v=>same(v,q))
  if(existing)return existing.id
  const id=uid();p.vertices.push({id,x:q.x,y:q.y});return id
 }
-export function split(p:Project,w:Wall,q:Point){
+export function split(p:Project,w:Wall,q:Point,tolerance=.001){
  const l=line(p,w),s=l.project(q)
- if(s<=0||s>=l.len||distance(q,l.point(s))>.001)throw Error('Split must be inside the wall')
+ if(s<=0||s>=l.len||distance(q,l.point(s))>tolerance)throw Error('Split must be inside the wall')
  const id=vertex(p,q),next={...w,id:uid(),a:id}
  for(const o of holes(p,w)){
  if(Math.abs(o.at-s)<o.w/2+w.t/2+30)throw Error('Cannot split through an opening')

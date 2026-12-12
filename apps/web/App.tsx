@@ -1,4 +1,4 @@
-import {lazy,Suspense,useEffect} from 'react'
+import {lazy,Suspense,useEffect,useState} from 'react'
 import {Box,Expand,Focus,Minus,PanelRightOpen,Plus,SquareSplitVertical} from 'lucide-react'
 import {bounds,line,blocks} from '@dar/geometry'
 import {useStudio,get,set,fit,changeMode,duplicate,history,remove,save,start} from '@dar/editor-core'
@@ -19,10 +19,22 @@ function Mini(){
  {p.items.map(i=><rect key={i.id} x={i.x-i.w/2} y={i.y-i.d/2} width={i.w} height={i.d} fill="#fffaf2" strokeWidth="49" transform={'rotate('+i.angle+' '+i.x+' '+i.y+')'}/>)}
  </g></svg><span>N<br/>▲</span></button>
 }
+function Divider({side}:{side:'left'|'right'}){
+ function resize(value:number){
+ const width=Math.max(205,Math.min(440,innerWidth*.3,value))
+ document.documentElement.style.setProperty('--'+side+'-width',width+'px')
+ }
+ const sign=side==='left'?1:-1
+ const [drag,begin]=useState<{x:number;w:number}>()
+ return <div className="divider" aria-label={'Resize '+side+' panel'} role="separator" aria-orientation="vertical" onPointerDown={e=>{
+ const panel=document.querySelector(side==='left'?'.library':'.inspector')!
+ begin({x:e.clientX,w:panel.clientWidth});e.currentTarget.setPointerCapture(e.pointerId)
+ }} onPointerMove={e=>{if(drag)resize(drag.w+(e.clientX-drag.x)*sign)}} onLostPointerCapture={()=>begin(undefined)} onDoubleClick={()=>document.documentElement.style.removeProperty('--'+side+'-width')}/>
+}
 export default function App(){
- const {mode,status,full,message,inspector,selected}=useStudio()
+ const {mode,status,full,message,inspector,selected,panel}=useStudio()
  useEffect(()=>{
- void start()
+ void start().then(()=>{if(innerWidth<931)set({panel:false,inspector:false})})
  function keys(e:KeyboardEvent){
  if((e.target as HTMLElement).closest('input,select,textarea,[role=dialog]'))return
  const k=e.key.toLowerCase()
@@ -33,7 +45,7 @@ export default function App(){
  else if(k==='d')duplicate()
  else history(k==='y'||e.shiftKey)
  }else if(k==='delete')remove()
- else if(k==='escape')set({tool:'Select',full:false,selected:''})
+ else if(k==='escape')set({tool:'Select',anchor:undefined,full:false,selected:''})
  else if(k==='f')fit()
  }
  window.addEventListener('keydown',keys);return ()=>window.removeEventListener('keydown',keys)
@@ -43,7 +55,7 @@ export default function App(){
  return <div className="studio">
  {!full&&<Toolbar/>}
  <main>
- {!full&&<Library/>}
+ {!full&&<Library/>}{!full&&panel&&<Divider side="left"/>}
  <article>
  <Suspense fallback={<div className="hint">Opening {mode}…</div>}>{mode==='Plan'?<Plan/>:<View/>}</Suspense>
  {mode==='3D'&&<Mini/>}
@@ -55,7 +67,7 @@ export default function App(){
  <button title="Fit project" onClick={fit}><Focus/></button>
  <button title="Fullscreen viewport" onClick={()=>set({full:!get().full})}><Expand/></button></div>
  </article>
- {!full&&inspector&&<Inspector key={selected}/>}
+ {!full&&inspector&&<><Divider side="right"/><Inspector key={selected}/></>}
  </main>
  {message&&<div role="alert">{message}</div>}
  </div>

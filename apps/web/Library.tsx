@@ -1,25 +1,35 @@
 import {useState} from 'react'
-import {Armchair,Bath,BrickWall,ChevronDown,DoorOpen,Flower2,Frame,Heart,History,LampDesk,MousePointer2,PanelTop,Refrigerator,Search,SlidersHorizontal,Sofa,SquareDashed} from 'lucide-react'
+import {Armchair,PencilRuler,Bath,BrickWall,ChevronDown,DoorOpen,Flower2,Frame,Heart,History,LampDesk,MousePointer2,PanelTop,Refrigerator,Search,SlidersHorizontal,Sofa,SquareDashed} from 'lucide-react'
 import {catalog} from '@dar/furniture'
+import {rad} from '@dar/domain'
 import {bounds} from '@dar/geometry'
-import {changeMode,createRoom,place,set,useStudio,type Tool} from '@dar/editor-core'
+import {stroke,changeMode,createRoom,place,set,useStudio,type Tool} from '@dar/editor-core'
+import {Tracing} from './Tracing'
 import {Field,Menu,Action} from './Controls'
 const categories=[['Furniture',Sofa],['Architecture',BrickWall],['Kitchen',Refrigerator],['Bathroom',Bath],['Lighting',LampDesk],['Decoration',Frame],['Plants',Flower2],['Favorites',Heart],['Recent',History]] as const
-const tools=[['Select',MousePointer2],['Room',SquareDashed],['Door',DoorOpen],['Window',PanelTop]] as const
+const tools=[['Select',MousePointer2],['Room',SquareDashed],['Wall',PencilRuler],['Door',DoorOpen],['Window',PanelTop]] as const
 function Architecture(){
- const {p,tool}=useStudio()
+ const {p,tool,anchor}=useStudio()
+ const [length,setLength]=useState(3000),[angle,setAngle]=useState(0)
  const [w,width]=useState(4000),[d,depth]=useState(5000)
  const box=bounds(p.vertices)
  function choose(t:Tool){changeMode('Plan');set({tool:t})}
  return <>
  <div className="tools">{tools.map(([name,Icon])=><button key={name} aria-pressed={name===tool} onClick={()=>choose(name)}><Icon/>{name}</button>)}</div>
+ {tool==='Wall'&&<section><h3>Wall centerline</h3><p>{anchor?'Pick the next point or enter a length and clockwise angle.':'Click a starting point. Snap to an endpoint to close a room.'}</p>
+ {anchor&&<><Field label="Wall length" value={length} change={setLength}/><Field label="Wall angle" raw="°" value={angle} change={setAngle}/>
+ <button className="wide primary" onClick={()=>stroke({x:Math.round(anchor.x+length*Math.cos(rad(angle))),y:Math.round(anchor.y+length*Math.sin(rad(angle)))})}>Draw segment</button>
+ <button className="wide" onClick={()=>choose('Select')}>Finish drawing</button></>}
+ <p>Shift for right angles. Alt for free placement.</p></section>}
  <section><h3>Room interior</h3><div className="row"><Field label="Room width" short="Width" value={w} change={width}/><Field label="Room depth" short="Depth" value={d} change={depth}/></div>
  <button className="primary wide" onClick={()=>{changeMode('Plan');createRoom(p.rooms.length?box.x+box.w:0,box.y,w,d)}}>Add room</button></section>
+ <div className="row"><button className="wide" onClick={()=>place('column')}>Column</button><button className="wide" onClick={()=>place('beam')}>Beam</button></div>
+ <Tracing/>
  <section><h3>Plan controls</h3><p>Drag between opposite interior corners. Hold Alt to bypass the 5 cm grid.</p><p>Scroll to zoom. Drag empty space or use the middle mouse button to pan.</p><p>Select a wall to add a centered opening or adjust its finish.</p></section></>
 }
 function list(key:string):string[]{try{return JSON.parse(localStorage.getItem(key)??'[]')}catch{return []}}
 export function Library(){
- const {category,panel}=useStudio()
+ const {category,panel,mode}=useStudio()
  const [search,query]=useState(''),[favorites,fav]=useState(()=>list('favorites')),[all,showAll]=useState(false)
  const [recent,update]=useState(()=>list('recent'))
  function used(id:string){const next=[id,...recent.filter(v=>v!==id)].slice(0,16);update(next);localStorage.setItem('recent',JSON.stringify(next))}
@@ -27,7 +37,7 @@ export function Library(){
  if(category==='Recent')matches.sort((a,b)=>recent.indexOf(a.id)-recent.indexOf(b.id))
  return <>
  <nav>{categories.map(([name,Icon])=><button key={name} title={name} aria-label={name} aria-pressed={panel&&name===category} onClick={()=>{
- set({category:name,panel:name===category?!panel:true,tool:'Select'})
+ set({...(innerWidth<931?{inspector:false}:{}),category:name,panel:name===category&&!(name==='Architecture'&&mode!=='Plan')?!panel:true,tool:'Select'})
  if(name==='Architecture')changeMode('Plan')
  query('');showAll(false)
  }}><Icon/></button>)}</nav>

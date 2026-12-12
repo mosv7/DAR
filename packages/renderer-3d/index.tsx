@@ -103,7 +103,7 @@ function Scene({mapping}:{mapping:MutableRefObject<((x:number,y:number)=>Point|u
 export default function View(){
  const mapping=useRef<((x:number,y:number)=>Point|undefined)|null>(null)
  const {quality,stats}=useStudio()
- const [supported]=useState(()=>!!document.createElement('canvas').getContext('webgl2'))
+ const [supported]=useState(()=>{const gl=document.createElement('canvas').getContext('webgl2');gl?.getExtension('WEBGL_lose_context')?.loseContext();return !!gl})
  if(!supported)return <div className="hint">WebGL2 unavailable. <button onClick={()=>set({mode:'Plan'})}>Open Plan</button></div>
  return <div className="viewport" onDragOver={e=>e.preventDefault()} onDrop={e=>{
  e.preventDefault();const id=e.dataTransfer.getData('dar');if(id)place(id,mapping.current?.(e.clientX,e.clientY))
