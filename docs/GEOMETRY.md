@@ -1,2 +1,6 @@
 # Coordinates
 Use signed integer millimeters for plan x (right/east) and y (down/south). World coordinates in meters are (x, elevation, y) divided by 1000. Positive plan angles turn clockwise, corresponding to negative Three.js Y rotation. Round user input once at the boundary. Wall endpoints lie on centerlines. An opening's at is measured to its center from endpoint a.
+
+Rectangles take clear dimensions. A 160 mm centerline allowance produces a 4160 × 5160 mm loop for a 4000 × 5000 mm interior. Offset each clockwise edge inward by half its own thickness, intersect adjacent offsets and use signed shoelace area. Net excludes perimeter walls and gross follows centerlines. Furniture is separate. Split walls retain endpoint order, rebase offsets and reject cuts across openings. An opening needs 30 mm of clear jamb beyond half the host thickness and 30 mm between openings. Distances within 0.001 mm compare as coincident. The parallel test on normalized directions uses 1e-8.
+
+Plan drawing defaults to 50 mm steps. Alt permits 1 mm placement. Clearance is measured along the four axes of the rectangular item envelope against overlapping-height wall sections. It omits other furniture and uses a half-thickness approximation on oblique walls. Treat these readings as layout guidance.
