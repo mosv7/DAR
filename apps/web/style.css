@@ -823,3 +823,36 @@ article {
     grid-template-columns: 1fr 1fr;
   }
 }
+html[dir='rtl'] body {
+  font-family: Tahoma, Arial, sans-serif;
+}
+[dir='rtl'] header > strong {
+  padding-right: 0;
+  padding-left: 2vw;
+  border: 0;
+  border-left: 1px solid var(--line);
+}
+[dir='rtl'] .project {
+  margin-right: 0;
+  margin-left: auto;
+}
+[dir='rtl'] .action {
+  text-align: right;
+}
+[dir='rtl'] .viewport,
+[dir='rtl'] .mini,
+[dir='rtl'] .num,
+[dir='rtl'] .clearance,
+[dir='rtl'] .zoom {
+  direction: ltr;
+}
+[dir='rtl'] .modes button {
+  padding-inline: 0.82vw;
+}
+[dir='rtl'] .popover {
+  direction: rtl;
+}
+[dir='rtl'] h2,
+[dir='rtl'] strong {
+  font-family: Tahoma, Arial, sans-serif;
+}

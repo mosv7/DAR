@@ -10,7 +10,7 @@ The reference informed the ivory and petrol workspace, typography, composition, 
 
 ## Estimates and space checks
 
-Calculate quantities per closed interior polygon. Paint uses the interior length of each room face times its wall height, minus opening rectangles. Shared walls contribute one painted face per room. Baseboard excludes floor-level openings. Outdoor floors receive flooring only. Package coverage is measured in m² or linear meters, waste is applied before rounding each package count up, and the grid tile count assumes 600 × 600 mm tiles. Quantity on an item affects purchasing only. Labor and additional costs are separate totals. Missing rates and item prices are excluded and counted explicitly. Cost and remaining budget are provisional until all lines are priced.
+Calculate quantities per closed interior polygon. Paint uses the interior length of each room face times its visible height up to the ceiling, minus the visible opening rectangles. Shared walls contribute one painted face per room. Baseboard excludes floor-level openings. Outdoor floors receive flooring only. Package coverage is measured in m² or linear meters, waste is applied before rounding each package count up, and the grid tile count assumes 600 × 600 mm tiles. Quantity on an item affects purchasing only. Labor and additional costs are separate totals. Missing rates and item prices are excluded and counted explicitly. Cost and remaining budget are provisional until all lines are priced.
 
 Planar conflicts use rotated rectangular footprints with overlapping vertical intervals. Rugs can sit below items. The door sweep checks furniture bounds at two-degree intervals. Real hinge hardware, irregular silhouettes and interlocking furniture can produce different results. These are layout aids.
 
@@ -18,4 +18,4 @@ Walk uses a 1,800 mm tall body, 450 mm width and independently adjustable eye he
 
 ## Storage
 
-Changes save to IndexedDB under the current browser origin. Export includes one current design and the binary assets referenced by that design. Local snapshots, undo history, application preferences and the recent list stay on the device. A saved copy has an independent project ID. Snapshot restoration is a single reversible command. If a newer or damaged file cannot be validated the open project is left untouched.
+Changes save to IndexedDB under the current browser origin or to SQLite in the Windows app. Each committed edit is autosaved. A previous saved record can be recovered under a new ID. Changes still pending when the process exits can be lost. Export includes one current design and the binary assets referenced by that design. Local snapshots, undo history, application preferences and the recent list stay on the device. A saved copy has an independent project ID. Snapshot restoration is a single reversible command. If a newer or damaged file cannot be validated the open project is left untouched.

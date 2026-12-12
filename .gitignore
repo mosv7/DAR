@@ -6,3 +6,8 @@ playwright-report/
 .env*
 *.tsbuildinfo
 target/
+.runtime/
+apps/desktop/src-tauri/icons/*
+!apps/desktop/src-tauri/icons/icon.ico
+!apps/desktop/src-tauri/icons/icon.png
+/release/

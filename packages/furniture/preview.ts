@@ -9,6 +9,11 @@ export function renderCatalog(selected?: {
   w: number
   d: number
   h: number
+  cabinet?: import('@dar/domain').Item['cabinet']
+  mapping?: import('@dar/domain').Item['mapping']
+  opacity?: number
+  texture?: string
+  textureScale?: number
   roughness?: number
   metalness?: number
 }) {
@@ -22,8 +27,15 @@ export function renderCatalog(selected?: {
     : catalog.filter((d) => d.category !== 'Imported')) {
     const s = new T.Scene()
     const model = new T.Mesh(
-      buildModel(d.id, d.finish),
-      surface(selected?.roughness, selected?.metalness),
+      buildModel(d.id, d.finish, selected?.cabinet),
+      surface(
+        selected?.roughness,
+        selected?.metalness,
+        selected?.texture,
+        selected?.textureScale,
+        selected?.mapping,
+        selected?.opacity,
+      ),
     )
     model.scale.set(d.w, d.h, d.d).divideScalar(Math.max(d.w, d.h, d.d))
     model.castShadow = model.receiveShadow = true

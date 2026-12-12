@@ -1,3 +1,4 @@
+import { tr } from '@dar/i18n'
 import { useRef, useState } from 'react'
 import { storeImage } from '@dar/persistence/files'
 import { distance } from '@dar/geometry'
@@ -15,11 +16,11 @@ export function Tracing() {
     })
   return (
     <section>
-      <h3>Trace a plan</h3>
+      <h3>{tr('Trace a plan')}</h3>
       <input
         hidden
         type="file"
-        aria-label="Reference image"
+        aria-label={tr('Reference image')}
         ref={input}
         accept="image/jpeg,image/png"
         onChange={async (e) => {
@@ -55,7 +56,7 @@ export function Tracing() {
       />
       {!r ? (
         <button className="wide" onClick={() => input.current?.click()}>
-          Import PNG or JPEG
+          {tr('Import PNG or JPEG')}{' '}
         </button>
       ) : (
         <>
@@ -72,8 +73,10 @@ export function Tracing() {
             <>
               {tool === 'Calibrate' ? (
                 <>
-                  <p>Mark two points on the image. {marks.length} of 2 selected.</p>
-                  <Field label="Known distance" value={length} change={update} />
+                  <p>
+                    {tr('Mark two points on the image.')} {marks.length} {tr('of 2 selected.')}
+                  </p>
+                  <Field label={tr('Known distance')} value={length} change={update} />
                   <button
                     className="primary wide"
                     disabled={marks.length !== 2}
@@ -96,16 +99,16 @@ export function Tracing() {
                       }
                     }}
                   >
-                    Apply scale
+                    {tr('Apply scale')}{' '}
                   </button>
                 </>
               ) : (
                 <button className="wide" onClick={() => set({ tool: 'Calibrate', marks: [] })}>
-                  Calibrate
+                  {tr('Calibrate')}{' '}
                 </button>
               )}
               <label>
-                Opacity
+                {tr('Opacity')}{' '}
                 <input
                   type="range"
                   step=".05"
@@ -116,14 +119,14 @@ export function Tracing() {
                 />
               </label>
               <Field
-                label="Image rotation"
+                label={tr('Image rotation')}
                 raw="°"
                 value={r.angle}
                 change={(angle) => patch({ angle })}
               />
               <div className="row">
-                <Field label="Image X" short="X" value={r.x} change={(x) => patch({ x })} />
-                <Field label="Image Y" short="Y" value={r.y} change={(y) => patch({ y })} />
+                <Field label={tr('Image X')} short="X" value={r.x} change={(x) => patch({ x })} />
+                <Field label={tr('Image Y')} short="Y" value={r.y} change={(y) => patch({ y })} />
               </div>
               <button
                 className="wide"
@@ -134,7 +137,7 @@ export function Tracing() {
                   set({ tool: 'Select' })
                 }}
               >
-                Remove image
+                {tr('Remove image')}{' '}
               </button>
             </>
           )}

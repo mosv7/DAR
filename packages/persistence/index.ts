@@ -1,14 +1,24 @@
+import { desktop, NativeLibrary } from './native'
 import { hydrate } from './assets'
 import Dexie, { type Table } from 'dexie'
 import { strFromU8, strToU8, zipSync } from 'fflate'
 import { schema, type Project } from '@dar/domain'
 import { floorOptions } from '@dar/materials/finishes'
 import { catalog } from '@dar/furniture'
+import { preview } from './preview'
 import { validate } from '@dar/geometry'
 const localId = /^local-[a-f0-9]{64}$/
 export function assetIds(p: Project) {
-  const ids = [...new Set(p.items.map((i) => i.model).filter((id) => localId.test(id)))]
-  if (ids.length > 12) throw Error('At most 12 distinct local models per project')
+  const ids = [
+    ...new Set(
+      p.items.flatMap((i) => [
+        ...(localId.test(i.model) ? [i.model] : []),
+        ...(i.texture ? [i.texture] : []),
+        ...(i.mapping?.normal ? [i.mapping.normal] : []),
+      ]),
+    ),
+  ]
+  if (ids.length > 12) throw Error('At most 12 distinct local assets per project')
   return ids
 }
 export function restore(input: unknown) {
@@ -28,30 +38,70 @@ export interface StoragePort {
   load: (id: string) => Promise<Project>
   recent: () => Promise<{ id: string; name: string }[]>
 }
-class Library extends Dexie implements StoragePort {
+export class Library extends Dexie implements StoragePort {
+  private revisions = new Map<string, number>()
+  backups!: Table<{ id: string; project: Project }, string>
   snapshots!: Table<{ id: string; owner: string; name: string; project: Project }, string>
   models!: Table<Uint8Array, string>
   images!: Table<Uint8Array, string>
-  designs!: Table<{ id: string; name: string; time: number; project: Project }, string>
-  constructor() {
-    super('DARStudio')
+  designs!: Table<
+    { id: string; name: string; time: number; revision?: number; project: Project },
+    string
+  >
+  constructor(name = 'DARStudio') {
+    super(name)
     this.version(1).stores({ designs: 'id,time' })
     this.version(2).stores({ images: '' })
     this.version(3).stores({ models: '' })
     this.version(4).stores({ snapshots: 'id,owner' })
+    this.version(5).stores({ backups: 'id' })
   }
   async save(p: Project) {
-    await this.designs.put({ id: p.id, name: p.name, time: Date.now(), project: p })
+    const rev = await this.transaction('rw', this.designs, this.backups, async () => {
+      const old = await this.designs.get(p.id)
+      if (old && (old.revision ?? 0) !== this.revisions.get(p.id))
+        throw Error('Changed in another tab. Save as a copy.')
+      if (old && JSON.stringify(old.project) === JSON.stringify(p)) {
+        await this.designs.update(p.id, { time: Date.now() })
+        return old.revision ?? 0
+      }
+      if (old) await this.backups.put({ id: p.id, project: old.project })
+      const revision = (old?.revision ?? 0) + 1
+      await this.designs.put({ id: p.id, name: p.name, time: Date.now(), project: p, revision })
+      return revision
+    })
+    this.revisions.set(p.id, rev)
   }
   async load(id: string) {
-    return hydrate(restore((await this.designs.get(id))?.project))
+    const row = await this.designs.get(id)
+    const p = await hydrate(restore(row?.project))
+    this.revisions.set(id, row?.revision ?? 0)
+    return p
+  }
+  async inspect(id: string) {
+    return (await this.designs.get(id))?.project
+  }
+  async previous(id: string) {
+    const row = await this.backups.get(id)
+    return row ? hydrate(restore(row.project)) : undefined
+  }
+  async listSnapshots(owner: string) {
+    return (await this.snapshots.where('owner').equals(owner).toArray()).map(({ id, name }) => ({
+      id,
+      name,
+    }))
   }
   async recent() {
     return (await this.designs.orderBy('time').reverse().toArray()).map(({ id, name }) => ({ id, name }))
   }
 }
-export const library = new Library()
-export function pack(p: Project, image?: Uint8Array, models = new Map<string, Uint8Array>()) {
+export const library = desktop ? new NativeLibrary() : new Library()
+export function pack(
+  p: Project,
+  image?: Uint8Array,
+  models = new Map<string, Uint8Array>(),
+  includePreview = true,
+) {
   if (!!p.reference !== !!image) throw Error('Missing reference image')
   const extra: Record<string, Uint8Array> = {}
   if (image) extra['reference.bin'] = image
@@ -60,11 +110,20 @@ export function pack(p: Project, image?: Uint8Array, models = new Map<string, Ui
     if (!bytes) throw Error('Missing local asset')
     extra[id + '.bin'] = bytes
   }
-  const manifest = [...new Set(p.items.map((i) => i.model))]
+  const manifest = [
+    ...new Set(
+      p.items.flatMap((i) => [
+        i.model,
+        ...(i.texture ? [i.texture] : []),
+        ...(i.mapping?.normal ? [i.mapping.normal] : []),
+      ]),
+    ),
+  ]
   return zipSync(
     {
       'project.json': strToU8(JSON.stringify(p)),
       'assets.json': strToU8(JSON.stringify(manifest)),
+      ...(includePreview ? { 'preview.svg': strToU8(preview(p)) } : {}),
       ...extra,
     },
     { level: 0 },
@@ -103,13 +162,20 @@ export function unpack(
     pos += 30 + n
     if (pos + len > bytes.length) bad()
     if (len > 8_000_000) bad()
-    if (file === 'reference.bin') image = bytes.slice(pos, pos + len)
-    else if (file.startsWith('local-')) {
+    if (file === 'preview.svg') {
+      /* Rebuilt from validated data and compared below. */
+    } else if (file === 'reference.bin') image = bytes.slice(pos, pos + len)
+    else if (file.startsWith('local-') || file.startsWith('texture-')) {
       if (!models) throw Error('Model storage required')
       models.set(file.slice(0, -4), bytes.slice(pos, pos + len))
     } else {
       values.push(JSON.parse(strFromU8(bytes.subarray(pos, pos + len))))
-      if (file === 'project.json') {
+      if (file === 'assets.json') {
+        if (
+          pos + len + 41 <= bytes.length &&
+          strFromU8(bytes.subarray(pos + len + 30, pos + len + 41)) === 'preview.svg'
+        )
+          files.push('preview.svg')
         const p = restore(values[0])
         if (p.reference) files.push('reference.bin')
         files.push(...assetIds(p).map((id) => id + '.bin'))
@@ -118,7 +184,7 @@ export function unpack(
     pos += len
   }
   const p = restore(values[0])
-  const canonical = pack(values[0] as Project, image, models)
+  const canonical = pack(values[0] as Project, image, models, files.includes('preview.svg'))
   // Compare content, CRCs and directory, ignoring ZIP timestamps only.
   if (canonical.length !== bytes.length) bad()
   let local = 0,

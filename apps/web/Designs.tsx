@@ -1,3 +1,4 @@
+import { tr } from '@dar/i18n'
 import { useMemo, useState, useRef } from 'react'
 import { X } from 'lucide-react'
 import { uid, type Project } from '@dar/domain'
@@ -17,7 +18,7 @@ function Comparison({ p, diameter, name }: { p: Project; diameter: number; name:
   const total = p.rooms.reduce((s, r) => s + net(p, r), 0)
   return (
     <div className="alternative">
-      <h3>{name}</h3>
+      <h3>{tr(name)}</h3>
       <svg
         aria-label={name + ' reachability'}
         viewBox={[b.x - 300, b.y - 300, b.w + 600, b.d + 600].join(' ')}
@@ -71,38 +72,46 @@ function Comparison({ p, diameter, name }: { p: Project; diameter: number; name:
       </svg>
       {doors.length > 1 && (
         <label>
-          Entrance
+          {tr('Entrance')}{' '}
           <select value={result?.entry?.id} onChange={(e) => choose(e.target.value)}>
             {doors.map((o, j) => (
               <option key={o.id} value={o.id}>
-                Door {j + 1} · {o.w} mm
+                {tr('Door')} {j + 1} · {o.w} {tr('mm')}{' '}
               </option>
             ))}
           </select>
         </label>
       )}
-      <p>Interior · {total.toFixed(2)} m²</p>
       <p>
-        Known costs · {cost.known.toLocaleString('en-US')} EGP
-        <br />
-        {cost.unknown} unpriced lines
+        {tr('Interior ·')} {total.toFixed(2)} {tr('m²')}
+      </p>
+      <p>
+        {tr('Known costs ·')} {cost.known.toLocaleString('en-US')} {tr('EGP')} <br />
+        {cost.unknown} {tr('unpriced lines')}{' '}
       </p>
       {!result ? (
-        <p>Add a room or reduce the plan size to calculate paths.</p>
+        <p>{tr('Add a room or reduce the plan size to calculate paths.')}</p>
       ) : (
         <>
           <p>
-            Reachable · {result.area.toFixed(2)} m²{' '}
-            {result.entry ? 'from entrance' : 'from a free starting point'}
+            {tr('Reachable ·')} {result.area.toFixed(2)} {tr('m²')}{' '}
+            {tr(result.entry ? 'from entrance' : 'from a free starting point')}
           </p>
+          {p.openings
+            .filter((o) => o.kind !== 'window' && o.w < diameter)
+            .map((o) => (
+              <p key={o.id} className="warning">
+                {tr('Narrow opening')} · {o.w} / {diameter} {tr('mm')} · {tr('Widen the opening')}
+              </p>
+            ))}
           {result.blocked && (
-            <p className="conflict">No clear start. Check the entrance and open the door.</p>
+            <p className="conflict">{tr('No clear start. Check the entrance and open the door.')}</p>
           )}
           {result.rooms
             .filter((r) => !r.reached)
             .map((r, j) => (
               <p key={j} className="warning">
-                {r.name} · No path found. Check door states and nearby furniture.
+                {tr(r.name)} {tr('· No path found. Check door states and nearby furniture.')}{' '}
               </p>
             ))}
         </>
@@ -120,7 +129,7 @@ export function Designs({ close }: { close: () => void }) {
   const [records, list] = useState<{ id: string; name: string }[]>([])
   async function refresh() {
     list(
-      (await library.snapshots.where('owner').equals(p.id).toArray()).map(({ id, name }) => ({
+      (await library.listSnapshots(p.id)).map(({ id, name }) => ({
         id,
         name,
       })),
@@ -151,7 +160,7 @@ export function Designs({ close }: { close: () => void }) {
   return (
     <dialog
       className="designs"
-      aria-label="Compare designs"
+      aria-label={tr('Compare designs')}
       ref={(node) => {
         if (node && !node.open) {
           node.showModal()
@@ -161,23 +170,23 @@ export function Designs({ close }: { close: () => void }) {
       onClose={close}
     >
       <div className="spread">
-        <h2>Designs & walkability</h2>
-        <button aria-label="Close comparison" onClick={close}>
+        <h2>{tr('Designs & walkability')}</h2>
+        <button aria-label={tr('Close comparison')} onClick={close}>
           <X />
         </button>
       </div>
       <div className="row">
         <label>
-          Snapshot name
+          {tr('Snapshot name')}{' '}
           <input maxLength={100} value={name} onChange={(e) => rename(e.target.value)} />
         </label>
         <button className="primary" disabled={!name.trim()} onClick={() => void create().catch(report)}>
-          Save snapshot
+          {tr('Save snapshot')}{' '}
         </button>
         <label>
-          Compare with
+          {tr('Compare with')}{' '}
           <select value={chosen} onChange={(e) => void read(e.target.value).catch(report)}>
-            <option value="">Select snapshot</option>
+            <option value="">{tr('Select snapshot')}</option>
             {records.map((rec) => (
               <option key={rec.id} value={rec.id}>
                 {rec.name}
@@ -186,14 +195,15 @@ export function Designs({ close }: { close: () => void }) {
           </select>
         </label>
         <Field
-          label="Body width"
+          label={tr('Body width')}
           value={diameter}
           change={(n) => size(Math.min(1200, Math.max(200, n)))}
         />
       </div>
       <p>
-        Green shows connected floor space. Amber marks free space without a path. The 10 cm grid uses the
-        chosen body width and current door states. These are approximate layout checks.
+        {tr(
+          'Green shows connected floor space. Amber marks free space without a path. The 10 cm grid uses the chosen body width and current door states. These are approximate layout checks.',
+        )}{' '}
       </p>
       <div className="comparisons">
         <Comparison p={p} diameter={diameter} name="Current design" />
@@ -208,7 +218,8 @@ export function Designs({ close }: { close: () => void }) {
             const target = compare
             if (
               edit((draft) => {
-                for (const key of ['reference', 'costs'] as const) delete draft[key]
+                for (const key of ['reference', 'costs', 'daylight', 'cameras'] as const)
+                  delete draft[key]
                 Object.assign(draft, target, { id: p.id, name: p.name })
                 return ''
               })
@@ -218,7 +229,7 @@ export function Designs({ close }: { close: () => void }) {
             }
           }}
         >
-          Restore snapshot
+          {tr('Restore snapshot')}{' '}
         </button>
       )}
     </dialog>

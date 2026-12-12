@@ -1,4 +1,5 @@
 export const finishes = {
+  Glass: { roughness: 0.08, metalness: 0, opacity: 0.32 },
   Fabric: { roughness: 0.84, metalness: 0 },
   Leather: { roughness: 0.52, metalness: 0 },
   'Natural oak': { roughness: 0.59, metalness: 0 },

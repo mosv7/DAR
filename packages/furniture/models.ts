@@ -1,8 +1,10 @@
+import type { Item } from '@dar/domain'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { texture } from '@dar/materials/custom'
 import { pattern } from '@dar/materials'
-import { catalog } from './index'
+import { catalog, defaults } from './index'
 const black = '#302b25',
   cream = '#ede1cb',
   ivory = '#fbf2e5',
@@ -10,8 +12,8 @@ const black = '#302b25',
   brass = '#bd9052'
 export const sourceMeshes = new Map<string, T.BufferGeometry>()
 const geometryCache = new Map<string, T.BufferGeometry>()
-export function buildModel(id: string, finish: string) {
-  const key = id + finish
+export function buildModel(id: string, finish: string, cabinet?: Item['cabinet']) {
+  const key = id + finish + JSON.stringify(cabinet)
   if (geometryCache.has(key)) return geometryCache.get(key)!
   const source = sourceMeshes.get(id)
   if (source) {
@@ -118,10 +120,161 @@ export function buildModel(id: string, finish: string) {
   }
   const f = finish
   switch (id) {
+    case 'shelf':
+    case 'worktop':
     case 'column':
     case 'beam':
       box(f, 0, h / 2, 0, w, h, d, 0.002)
       break
+    case 'monitor':
+      box(black, 0, 0.012, 0, 0.29, 0.024, d)
+      box(f, 0, 0.18, -0.04, 0.065, 0.34, 0.05)
+      box(f, 0, 0.28, 0, w, 0.36, 0.034)
+      box('#4e6065', 0, 0.284, 0.018, w - 0.02, 0.33, 0.01)
+      break
+    case 'office':
+      cyl(black, 0, 0.22, 0, 0.04, 0.42)
+      for (let n = 0; n < 5; n++) {
+        const a = n * Math.PI * 0.4
+        box(black, 0.145 * Math.sin(a), 0.094, 0.145 * Math.cos(a), 0.04, 0.045, 0.29, 0.01, 0, a)
+        ball(black, 0.28 * Math.sin(a), 0.043, 0.28 * Math.cos(a), 0.042, 0.045, 0.042)
+      }
+      box(f, 0, 0.456, 0, 0.54, 0.115, 0.53, 0.056)
+      box(f, 0, 0.74, -0.226, 0.505, 0.49, 0.096, 0.045, -0.13)
+      for (const s of [-1, 1]) {
+        box(black, s * 0.286, 0.55, 0, 0.038, 0.24, 0.048)
+        box(f, s * 0.286, 0.666, 0, 0.078, 0.043, 0.287)
+      }
+      break
+    case 'curtains':
+      cyl(brass, 0, h - 0.03, 0, 0.019, w, 0.019, Math.PI / 2)
+      for (const s of [-1, 1])
+        for (let j = 0; j < 9; j++)
+          box(
+            f,
+            s * (w / 2 - 0.06 - j * 0.052),
+            h * 0.49,
+            0.03 * Math.cos(j * Math.PI),
+            0.109,
+            h * 0.98,
+            0.084,
+            0.042,
+            0,
+            0.21 * s,
+          )
+      break
+    case 'mirror':
+      for (const [c, inset] of [
+        [f, 0],
+        ['#a8bbb8', 0.026],
+      ] as const) {
+        box(c, 0, (h - w / 2 + inset) / 2, inset, w - 2 * inset, h - w / 2 - inset, 0.024)
+        add(
+          new T.CylinderGeometry(w / 2 - inset, w / 2 - inset, 0.024, 40),
+          c,
+          0,
+          h - w / 2,
+          inset,
+          Math.PI / 2,
+        )
+      }
+      break
+    case 'washer':
+    case 'oven':
+      box(f, 0, h / 2, 0, w, h, d - 0.026, 0.019)
+      box('#a4a19d', 0, h - 0.075, d / 2 - 0.01, w - 0.014, 0.123, 0.025)
+      for (const s of [-1, 1])
+        add(
+          new T.CylinderGeometry(0.036, 0.036, 0.029, 20),
+          black,
+          0.198 * s,
+          h - 0.075,
+          d / 2,
+          Math.PI / 2,
+        )
+      if (id === 'washer') {
+        for (const [r, c, z] of [
+          [0.223, '#a5a19b', 0],
+          [0.19, black, 0.012],
+          [0.16, '#5d6769', 0.023],
+        ] as const)
+          add(new T.CylinderGeometry(r, r, 0.03, 40), c, 0, 0.39, d / 2 + z, Math.PI / 2)
+      } else {
+        box(black, 0, 0.226, d / 2, w - 0.01, 0.446, 0.028)
+        box('#514841', 0, 0.203, d / 2 + 0.016, w - 0.115, 0.25, 0.01)
+        box('#aaa59c', 0, 0.388, d / 2 + 0.04, w - 0.08, 0.035, 0.043)
+      }
+      break
+    case 'shower':
+      box(f, 0, 0.055, 0, w, 0.11, d, 0.028)
+      cyl(black, 0, 1.14, -0.43, 0.016, 2.12)
+      box(black, 0, 2.18, -0.22, 0.03, 0.03, 0.44)
+      cyl(black, 0, 2.15, 0, 0.142, 0.033)
+      box(brass, 0, 1, -0.41, 0.24, 0.052, 0.06)
+      cyl('#83837b', 0, 0.111, 0.29, 0.057, 0.01)
+      break
+    case 'ladder':
+      for (const s of [-1, 1]) box(f, s * 0.23, 0.79, 0, 0.04, h, 0.04, 0.012, -0.09)
+      for (let j = 0; j < 6; j++)
+        cyl(f, 0, 0.24 + j * 0.23, 0.05 - j * 0.021, 0.018, 0.46, 0.018, Math.PI / 2)
+      box(cream, 0, 0.694, 0.055, 0.316, 0.47, 0.05, 0.023, -0.09)
+      break
+    case 'pendant':
+      cyl(black, 0, 0.525, 0, 0.008, 0.58)
+      cyl(brass, 0, 0.785, 0, 0.078, 0.07)
+      cyl(f, 0, 0.18, 0, 0.044, 0.22, 0.22)
+      ball(ivory, 0, 0.08, 0, 0.079, 0.079, 0.079)
+      break
+    case 'sconce':
+      box(f, 0, 0.16, -0.09, 0.118, h, 0.047)
+      box(brass, 0, 0.083, 0, 0.033, 0.036, d)
+      ball(ivory, 0, 0.19, 0.04, 0.1, 0.1, 0.1)
+      break
+    case 'floorlamp':
+      cyl(black, 0, 0.026, 0, 0.167, 0.052)
+      cyl(brass, 0, 0.71, 0, 0.015, 1.385)
+      cyl(f, 0, 1.37, 0, 0.128, 0.3, 0.2)
+      break
+    case 'spot':
+    case 'ceilinglight':
+      cyl(f, 0, h * 0.56, 0, w / 2, h * 0.88)
+      cyl(ivory, 0, h * 0.08, 0, w * 0.42, h * 0.16)
+      break
+    case 'led':
+      box(brass, 0, 0.021, 0, w, 0.014, d)
+      box(f, 0, 0.007, 0, w - 0.01, 0.014, d - 0.005)
+      break
+    case 'shelves':
+    case 'dresser':
+    case 'wallcabinet':
+    case 'counter':
+    case 'wardrobe': {
+      const { bays, rows, handles, inset, style } = cabinet ?? defaults(id)
+      box(inset, 0, h / 2, -d / 2 + 0.01, w, h, 0.02, 0)
+      for (let j = 0; j <= bays; j++)
+        box(f, (w - 0.022) * (j / bays - 0.5), h / 2, 0, 0.022, h, d - 0.02, 0.003)
+      for (let j = 0; j <= rows; j++) box(f, 0, 0.012 + ((h - 0.024) * j) / rows, 0, w, 0.024, d, 0.003)
+      if (style !== 'Open')
+        for (let i = 0; i < bays; i++)
+          for (let j = 0; j < rows; j++) {
+            const x = w * ((i + 0.5) / bays - 0.5),
+              y = (h * (j + 0.5)) / rows
+            box(f, x, y, d / 2, w / bays - 0.008, h / rows - 0.008, 0.025, 0.004)
+            if (handles)
+              box(
+                brass,
+                x + (style === 'Doors' ? ((0.33 * w) / bays) * (i % 2 ? -1 : 1) : 0),
+                y,
+                d / 2 + 0.026,
+                style === 'Doors' ? 0.014 : Math.min(0.16, (w / bays) * 0.6),
+                style === 'Doors' ? Math.min(0.17, (h / rows) * 0.5) : 0.014,
+                0.032,
+                0.006,
+              )
+          }
+      if (id === 'counter') box(cream, 0, h - 0.018, 0, w, 0.036, d + 0.056)
+      break
+    }
     case 'sofa':
       for (const s of [-1, 1]) {
         cyl(black, s * 1.04, 0.056, -0.643, 0.035, 0.112)
@@ -366,12 +519,46 @@ export function buildModel(id: string, finish: string) {
   return merged
 }
 const materials = new Map<string, T.MeshStandardMaterial>()
-export function surface(roughness = 0.84, metalness = 0) {
-  const key = roughness + '-' + metalness
-  if (!materials.has(key))
+export function surface(
+  roughness = 0.84,
+  metalness = 0,
+  id?: string,
+  scale = 1,
+  mapping?: Item['mapping'],
+  opacity = 1,
+) {
+  const key = [roughness, metalness, id, scale, JSON.stringify(mapping), opacity].join(':')
+  if (!materials.has(key)) {
+    const base = (id && texture(id)) || pattern('grain')
+    function uv(source: T.Texture, normal = false) {
+      if (scale === 1 && !mapping && !normal) return source
+      const t = source.clone()
+      t.repeat.multiplyScalar(scale)
+      if (mapping) {
+        t.rotation = (mapping.angle * Math.PI) / 180
+        t.offset.set(mapping.x, mapping.y)
+      }
+      if (normal) t.colorSpace = T.NoColorSpace
+      t.needsUpdate = true
+      return t
+    }
+    const map = uv(base),
+      normal = mapping?.normal ? texture(mapping.normal) : undefined
     materials.set(
       key,
-      new T.MeshStandardMaterial({ vertexColors: true, map: pattern('grain'), roughness, metalness }),
+      new T.MeshStandardMaterial({
+        vertexColors: true,
+        map,
+        opacity,
+        transparent: opacity < 1,
+        depthWrite: opacity >= 1,
+        normalMap: normal ? uv(normal, true) : null,
+        bumpMap: normal ? null : map,
+        bumpScale: 0.0015,
+        roughness,
+        metalness,
+      }),
     )
+  }
   return materials.get(key)!
 }

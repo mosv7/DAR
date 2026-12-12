@@ -1,6 +1,8 @@
+import { tr, arabic } from '@dar/i18n'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import {
   Box,
+  Camera,
   Footprints,
   Expand,
   Focus,
@@ -36,8 +38,8 @@ function Mini() {
   return (
     <button
       className="mini"
-      title="Open floor plan"
-      aria-label="Open floor plan"
+      title={tr('Open floor plan')}
+      aria-label={tr('Open floor plan')}
       onClick={() => changeMode('Plan')}
     >
       <svg viewBox={[b.x - 250, b.y - 250, b.w + 500, b.d + 500].join(' ')}>
@@ -77,7 +79,8 @@ function Mini() {
         </g>
       </svg>
       <span>
-        N<br />▲
+        {tr('N')}
+        <br />▲
       </span>
     </button>
   )
@@ -87,7 +90,7 @@ function Divider({ side }: { side: 'left' | 'right' }) {
     const width = Math.max(205, Math.min(440, innerWidth * 0.3, value))
     document.documentElement.style.setProperty('--' + side + '-width', width + 'px')
   }
-  const sign = side === 'left' ? 1 : -1
+  const sign = (side === 'left' ? 1 : -1) * (arabic ? -1 : 1)
   const [drag, begin] = useState<{ x: number; w: number }>()
   return (
     <div
@@ -112,6 +115,7 @@ export default function App() {
   const { mode, status, full, message, inspector, selected, panel } = useStudio()
   useEffect(() => {
     void start().then(() => {
+      void import('./nativeCheck').then((m) => m.nativeCheck())
       if (innerWidth < 931) set({ panel: false, inspector: false })
     })
     function keys(e: KeyboardEvent) {
@@ -127,7 +131,8 @@ export default function App() {
         else history(k === 'y' || e.shiftKey)
       } else if (k === 'delete') remove()
       else if (k === 'escape' && get().mode === 'Walk') changeMode('3D')
-      else if (k === 'escape') set({ tool: 'Select', anchor: undefined, full: false, selected: '' })
+      else if (k === 'escape')
+        set({ tool: 'Select', anchor: undefined, full: false, selected: '', extra: [] })
       else if (k === 'f') fit()
     }
     window.addEventListener('keydown', keys)
@@ -142,7 +147,13 @@ export default function App() {
         {!full && <Library />}
         {!full && panel && <Divider side="left" />}
         <article>
-          <Suspense fallback={<div className="hint">Opening {mode}…</div>}>
+          <Suspense
+            fallback={
+              <div className="hint">
+                {tr('Opening')} {tr(mode)}…
+              </div>
+            }
+          >
             {mode === 'Plan' ? <Plan /> : <View />}
           </Suspense>
           {mode === '3D' && <Mini />}
@@ -152,36 +163,37 @@ export default function App() {
                 ['Plan', SquareSplitVertical],
                 ['3D', Box],
                 ['Walk', Footprints],
+                ['Camera', Camera],
               ] as const
             ).map(([name, Icon]) => (
               <button key={name} aria-pressed={mode === name} onClick={() => changeMode(name)}>
                 <Icon />
-                {name}
+                {tr(name)}
               </button>
             ))}
           </div>
           {mode === 'Walk' && (
             <div className="hint">
-              WASD · Click to look · E for door · Esc to exit <span id="walk-position" />
+              {tr('WASD · Click to look · E for door · Esc to exit')} <span id="walk-position" />
             </div>
           )}
           {mode !== 'Walk' && (
             <div className="zoom">
               {!inspector && !full && (
-                <button title="Show inspector" onClick={() => set({ inspector: true })}>
+                <button title={tr('Show inspector')} onClick={() => set({ inspector: true })}>
                   <PanelRightOpen />
                 </button>
               )}
-              <button title="Zoom in" onClick={() => zoom(1.2)}>
+              <button title={tr('Zoom in')} onClick={() => zoom(1.2)}>
                 <Plus />
               </button>
-              <button title="Zoom out" onClick={() => zoom(1 / 1.2)}>
+              <button title={tr('Zoom out')} onClick={() => zoom(1 / 1.2)}>
                 <Minus />
               </button>
-              <button title="Fit project" onClick={fit}>
+              <button title={tr('Fit project')} onClick={fit}>
                 <Focus />
               </button>
-              <button title="Fullscreen viewport" onClick={() => set({ full: !get().full })}>
+              <button title={tr('Fullscreen viewport')} onClick={() => set({ full: !get().full })}>
                 <Expand />
               </button>
             </div>
@@ -194,7 +206,7 @@ export default function App() {
           </>
         )}
       </main>
-      {message && <div role="alert">{message}</div>}
+      {message && <div role="alert">{tr(message)}</div>}
     </div>
   )
 }

@@ -1,3 +1,4 @@
+import { tr, numberText } from '@dar/i18n'
 import * as Popover from '@radix-ui/react-popover'
 import { motion } from 'motion/react'
 import { useEffect, useState, type ReactNode } from 'react'
@@ -15,7 +16,7 @@ export function Menu({
   return (
     <Popover.Root>
       <Popover.Trigger asChild>
-        <button title={label} aria-label={label}>
+        <button title={tr(label)} aria-label={tr(label)}>
           {trigger}
         </button>
       </Popover.Trigger>
@@ -60,10 +61,10 @@ export function Field({ label, short, value, change, raw, clear, disabled, unit 
   useEffect(() => write(current), [current])
   return (
     <label>
-      {short ?? label}
+      {tr(short ?? label)}
       <span className="num">
         <input
-          aria-label={label}
+          aria-label={tr(label)}
           disabled={disabled}
           inputMode="decimal"
           placeholder="—"
@@ -85,7 +86,7 @@ export function Field({ label, short, value, change, raw, clear, disabled, unit 
               clear()
               return
             }
-            const n = Number(t)
+            const n = Number(numberText(t))
             if (!t || !Number.isFinite(n)) {
               report('Enter a number')
               return
@@ -93,7 +94,7 @@ export function Field({ label, short, value, change, raw, clear, disabled, unit 
             change(raw === undefined ? mm(n, u) : n)
           }}
         />
-        <small>{raw ?? u}</small>
+        <small>{tr(raw ?? u)}</small>
       </span>
     </label>
   )
@@ -109,10 +110,10 @@ export function TextField({
 }) {
   return (
     <label>
-      {label}
+      {tr(label)}
       <input
         key={value}
-        aria-label={label}
+        aria-label={tr(label)}
         defaultValue={value}
         onBlur={(e) => {
           const t = e.target.value.trim()

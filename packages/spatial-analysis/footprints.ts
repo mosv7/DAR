@@ -34,11 +34,38 @@ export function penetration(i: Item, j: Item) {
   }
   return depth < 0.001 ? 0 : depth
 }
+export function separation(i: Item, j: Item) {
+  if (penetration(i, j) > 0) return 0
+  function nearest(p: Item, target: Item) {
+    return Math.min(
+      ...footprint(p).map((q) => {
+        const t = local(target, q)
+        return Math.hypot(
+          Math.max(0, Math.abs(t.x) - target.w / 2),
+          Math.max(0, Math.abs(t.y) - target.d / 2),
+        )
+      }),
+    )
+  }
+  return Math.min(nearest(i, j), nearest(j, i))
+}
 export function outside(p: Project, i: Item) {
   const rooms = p.rooms.map((r) => interior(p, r))
   return !rooms.some((pts) => footprint(i).every((q) => inside(pts, q)))
 }
-export const supports = ['desk', 'coffee', 'side', 'console', 'dining', 'counter', 'wardrobe', 'fridge']
+export const supports = [
+  'desk',
+  'coffee',
+  'side',
+  'console',
+  'dining',
+  'counter',
+  'wardrobe',
+  'fridge',
+  'worktop',
+  'shelf',
+  'dresser',
+]
 export function supportedBy(i: Item, table: Item) {
   if (!supports.includes(table.model) || i.id === table.id) return false
   return footprint(i).every((q) => {
@@ -49,6 +76,6 @@ export function supportedBy(i: Item, table: Item) {
   })
 }
 export function surfaceHeight(i: Item, items: Item[]) {
-  if (!['lamp', 'vase', 'books'].includes(i.model)) return i.e
+  if (!['lamp', 'vase', 'books', 'monitor'].includes(i.model)) return i.e
   return Math.max(0, ...items.filter((j) => supportedBy(i, j)).map((t) => t.h + t.e))
 }

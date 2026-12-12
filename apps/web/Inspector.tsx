@@ -1,3 +1,4 @@
+import { tr } from '@dar/i18n'
 import { useEffect, useState } from 'react'
 import {
   ChevronDown,
@@ -12,6 +13,8 @@ import {
 } from 'lucide-react'
 import { catalog, colors, thumbnail } from '@dar/furniture'
 import { join, perimeter, resizeWall, reverse } from '@dar/geometry/network'
+import { Access } from './Access'
+import { Cabinet } from './Cabinet'
 import { area, corners, split, addOpening, bounds, holes, interior, line, net } from '@dar/geometry'
 import { swingObstruction } from '@dar/spatial-analysis/walking'
 import { gaps } from '@dar/spatial-analysis'
@@ -20,31 +23,31 @@ import { rad, inUnit, type Item, type Project, type Opening, type Wall } from '@
 import { Finish } from './Finish'
 import { floorOptions } from '@dar/materials/finishes'
 import { Placement } from './Placement'
-import { transform } from '@dar/editor-core/items'
+import { transform } from '@dar/editor-core'
 import { Menu, Field, Action, TextField } from './Controls'
 function InspectorTitle({ name, item, deletable }: { name: string; item?: Item; deletable?: boolean }) {
   return (
     <div className="spread">
-      <h2>{name}</h2>
-      <Menu label="Object actions" trigger={<Ellipsis />}>
+      <h2>{tr(name)}</h2>
+      <Menu label={tr('Object actions')} trigger={<Ellipsis />}>
         {item && (
           <>
             <Action run={duplicate}>
-              <Copy /> Duplicate
+              <Copy /> {tr('Duplicate')}{' '}
             </Action>
             <Action run={() => edit((p) => transform(p, item.id, { locked: !item.locked }))}>
               <Lock />
-              {item.locked ? 'Unlock' : 'Lock'}
+              {tr(item.locked ? 'Unlock' : 'Lock')}
             </Action>
           </>
         )}
         {(deletable || (item && !item.locked)) && (
           <Action run={remove}>
-            <Trash2 /> {item?.group ? 'Delete group' : 'Delete'}
+            <Trash2 /> {tr(item?.group ? 'Delete group' : 'Delete')}
           </Action>
         )}
         <Action run={() => set({ inspector: false })}>
-          <PanelRightClose /> Hide inspector
+          <PanelRightClose /> {tr('Hide inspector')}{' '}
         </Action>
       </Menu>
     </div>
@@ -52,11 +55,29 @@ function InspectorTitle({ name, item, deletable }: { name: string; item?: Item; 
 }
 const names = ['Ivory', 'Oat', 'Olive', 'Sand', 'Petrol', 'Terracotta', 'Linen', 'Stone']
 function Preview({ i }: { i: Item }) {
-  const { model, finish, w, d, h, roughness, metalness } = i
+  const {
+    model,
+    finish,
+    w,
+    d,
+    h,
+    roughness,
+    metalness,
+    cabinet,
+    texture,
+    textureScale,
+    mapping,
+    opacity,
+  } = i
   const original = catalog.find((a) => a.id === model)!
   const [src, update] = useState(thumbnail(model))
   useEffect(() => {
     if (
+      !opacity &&
+      !mapping &&
+      !texture &&
+      !textureScale &&
+      !cabinet &&
       roughness === undefined &&
       metalness === undefined &&
       original.finish === finish &&
@@ -70,16 +91,46 @@ function Preview({ i }: { i: Item }) {
     let live = true
     import('@dar/furniture/preview')
       .then(({ renderCatalog }) => {
-        if (live) update(renderCatalog({ model, finish, w, d, h, roughness, metalness })[model])
+        if (live)
+          update(
+            renderCatalog({
+              model,
+              finish,
+              w,
+              d,
+              h,
+              roughness,
+              metalness,
+              cabinet,
+              texture,
+              textureScale,
+              mapping,
+              opacity,
+            })[model],
+          )
       })
       .catch(() => update('./models/' + model + '.webp'))
     return () => {
       live = false
     }
-  }, [model, finish, w, d, h, original, roughness, metalness])
+  }, [
+    model,
+    finish,
+    w,
+    d,
+    h,
+    original,
+    roughness,
+    metalness,
+    cabinet,
+    texture,
+    textureScale,
+    mapping,
+    opacity,
+  ])
   return (
     <div className="preview">
-      <img src={src} alt={i.name} />
+      <img src={src} alt={tr(i.name)} />
     </div>
   )
 }
@@ -94,16 +145,47 @@ function ObjectPanel({ p, i }: { p: Project; i: Item }) {
       <Preview i={i} />
       {i.locked && (
         <button className="wide" onClick={() => patch({ locked: false })}>
-          <Lock /> Locked · Unlock
+          <Lock /> {tr('Locked · Unlock')}{' '}
         </button>
       )}
       <fieldset disabled={i.locked}>
+        {['lamp', 'pendant', 'sconce', 'floorlamp', 'spot', 'led', 'ceilinglight'].includes(i.model) && (
+          <section>
+            <h3>{tr('Light source')}</h3>
+            <label className="spread">
+              {tr('Power')}
+              <input
+                type="checkbox"
+                checked={!!i.light}
+                onChange={(e) =>
+                  patch({ light: e.target.checked ? { kelvin: 3000, lumens: 650 } : undefined })
+                }
+              />
+            </label>
+            {i.light && (
+              <div className="row">
+                <Field
+                  label={tr('Temperature')}
+                  raw="K"
+                  value={i.light.kelvin}
+                  change={(kelvin) => patch({ light: { ...i.light!, kelvin } })}
+                />
+                <Field
+                  label={tr('Light output')}
+                  raw="lm"
+                  value={i.light.lumens}
+                  change={(lumens) => patch({ light: { ...i.light!, lumens } })}
+                />
+              </div>
+            )}
+          </section>
+        )}
         <section>
           <div className="spread">
-            <h3>Dimensions</h3>
+            <h3>{tr('Dimensions')}</h3>
             <button
-              title="Proportional scaling"
-              aria-label="Proportional scaling"
+              title={tr('Proportional scaling')}
+              aria-label={tr('Proportional scaling')}
               aria-pressed={scale}
               onClick={() => toggle(!scale)}
             >
@@ -135,11 +217,11 @@ function ObjectPanel({ p, i }: { p: Project; i: Item }) {
         </section>
         <section>
           <div className="spread">
-            <h3>{['sofa', 'bed', 'pouf', 'chair'].includes(i.model) ? 'Upholstery' : 'Finish'}</h3>
+            <h3>{tr(['sofa', 'bed', 'pouf', 'chair'].includes(i.model) ? 'Upholstery' : 'Finish')}</h3>
             <label className="custom">
-              {names[colors.indexOf(i.finish)] ?? 'Custom'}
+              {tr(names[colors.indexOf(i.finish)] ?? 'Custom')}
               <input
-                aria-label="Custom color"
+                aria-label={tr('Custom color')}
                 type="color"
                 value={i.finish}
                 onChange={(e) => patch({ finish: e.target.value })}
@@ -150,8 +232,8 @@ function ObjectPanel({ p, i }: { p: Project; i: Item }) {
           <div className="swatches">
             {colors.map((c, j) => (
               <button
-                aria-label={names[j]}
-                title={names[j]}
+                aria-label={tr(names[j])}
+                title={tr(names[j])}
                 key={c}
                 style={{ backgroundColor: c }}
                 aria-pressed={c === i.finish}
@@ -161,20 +243,23 @@ function ObjectPanel({ p, i }: { p: Project; i: Item }) {
           </div>
         </section>
         <section>
-          <h3>Rotation</h3>
+          <h3>{tr('Rotation')}</h3>
           <div className="row rotation">
             <Field
               short=""
-              label="Rotation"
+              label={tr('Rotation')}
               raw="°"
               value={i.angle}
               change={(angle) => patch({ angle })}
             />
-            <button aria-label="Rotate clockwise" onClick={() => patch({ angle: (i.angle + 90) % 360 })}>
+            <button
+              aria-label={tr('Rotate clockwise')}
+              onClick={() => patch({ angle: (i.angle + 90) % 360 })}
+            >
               <RotateCw />
             </button>
             <button
-              aria-label="Rotate counterclockwise"
+              aria-label={tr('Rotate counterclockwise')}
               onClick={() => patch({ angle: (i.angle + 270) % 360 })}
             >
               <RotateCcw />
@@ -183,7 +268,7 @@ function ObjectPanel({ p, i }: { p: Project; i: Item }) {
         </section>
         <section>
           <details open>
-            <summary>Wall clearance</summary>
+            <summary>{tr('Wall clearance')}</summary>
             <div className="clearance">
               <svg viewBox="0 0 240 138">
                 <g fill="none" stroke="currentColor" strokeWidth="1.1">
@@ -192,13 +277,13 @@ function ObjectPanel({ p, i }: { p: Project; i: Item }) {
                 </g>
               </svg>
               {distances.map((v, j) => (
-                <span key={j}>{v === null ? '—' : inUnit(v, unit) + ' ' + unit}</span>
+                <span key={j}>{v === null ? '—' : inUnit(v, unit) + ' ' + tr(unit)}</span>
               ))}
             </div>
           </details>
         </section>
         <section>
-          <h3>Position</h3>
+          <h3>{tr('Position')}</h3>
           <div className="row">
             {(['x', 'y', 'e'] as const).map((k, j) => (
               <Field
@@ -211,30 +296,32 @@ function ObjectPanel({ p, i }: { p: Project; i: Item }) {
           </div>
         </section>
         <Finish i={i} />
+        <Cabinet i={i} patch={patch} />
         <Placement p={p} i={i} />
+        <Access key={i.id} p={p} i={i} />
         <section>
-          <h3>Product</h3>
-          <TextField label="Name" value={i.name} change={(name) => patch({ name })} />
+          <h3>{tr('Product')}</h3>
+          <TextField label={tr('Name')} value={i.name} change={(name) => patch({ name })} />
           <Field
-            label="Price"
+            label={tr('Price')}
             raw="EGP"
             value={i.price}
             change={(price) => patch({ price })}
             clear={() => patch({ price: null })}
           />
           <Field
-            label="Purchase quantity"
+            label={tr('Purchase quantity')}
             raw=""
             value={i.quantity ?? 1}
             change={(quantity) => patch({ quantity })}
           />
-          <TextField label="Brand" value={i.brand ?? ''} change={(brand) => patch({ brand })} />
+          <TextField label={tr('Brand')} value={i.brand ?? ''} change={(brand) => patch({ brand })} />
           <TextField
-            label="Supplier"
+            label={tr('Supplier')}
             value={i.supplier ?? ''}
             change={(supplier) => patch({ supplier })}
           />
-          <TextField label="Product URL" value={i.url} change={(url) => patch({ url })} />
+          <TextField label={tr('Product URL')} value={i.url} change={(url) => patch({ url })} />
         </section>
       </fieldset>
     </>
@@ -248,12 +335,16 @@ function WallPanel({ p, w }: { p: Project; w: Wall }) {
     })
   return (
     <>
-      <InspectorTitle name="Wall" deletable />
+      <InspectorTitle name="Wall" deletable={!w.locked} />
+      <button className="wide" aria-pressed={!!w.locked} onClick={() => patch({ locked: !w.locked })}>
+        <Lock />
+        {tr(w.locked ? 'Unlock wall' : 'Lock wall')}
+      </button>
       <section>
-        <h3>Dimensions</h3>
+        <h3>{tr('Dimensions')}</h3>
         <div className="row">
           <Field
-            label="Length"
+            label={tr('Length')}
             value={Math.round(len)}
             change={(n) =>
               edit((p) => {
@@ -263,21 +354,21 @@ function WallPanel({ p, w }: { p: Project; w: Wall }) {
             }
           />
           <Field
-            label="Angle"
+            label={tr('Angle')}
             raw="°"
             value={Math.round((angle * 180) / Math.PI)}
             change={(n) => edit((p) => resizeWall(p, w, len, rad(n)))}
           />
         </div>
         <div className="row">
-          <Field label="Thickness" value={w.t} change={(t) => patch({ t })} />
-          <Field label="Height" value={w.h} change={(h) => patch({ h })} />
+          <Field label={tr('Thickness')} value={w.t} change={(t) => patch({ t })} />
+          <Field label={tr('Height')} value={w.h} change={(h) => patch({ h })} />
         </div>
         <button
           className="wide"
           onClick={() => edit((p) => reverse(p, p.walls.find((v) => v.id === w.id)!))}
         >
-          Reverse direction
+          {tr('Reverse direction')}{' '}
         </button>
         <button
           className="wide"
@@ -293,7 +384,7 @@ function WallPanel({ p, w }: { p: Project; w: Wall }) {
             })
           }
         >
-          Split at midpoint
+          {tr('Split at midpoint')}{' '}
         </button>
         {[w.a, w.b].map((id, j) => (
           <button
@@ -301,29 +392,29 @@ function WallPanel({ p, w }: { p: Project; w: Wall }) {
             className="wide"
             onClick={() => edit((p) => join(p, p.vertices.find((v) => v.id === id)!))}
           >
-            Join at {j ? 'end' : 'start'}
+            {tr('Join at')} {tr(j ? 'end' : 'start')}
           </button>
         ))}
       </section>
       <section>
-        <h3>Wall faces</h3>
+        <h3>{tr('Wall faces')}</h3>
         {(['left', 'right'] as const).map((k) => (
           <label key={k} className="spread">
-            {k === 'left' ? 'Left' : 'Right'} finish
+            {tr(k === 'left' ? 'Left' : 'Right')} {tr('finish')}{' '}
             <input type="color" value={w[k]} onChange={(e) => patch({ [k]: e.target.value })} />
           </label>
         ))}
       </section>
       <section>
-        <h3>Openings</h3>
+        <h3>{tr('Openings')}</h3>
         {holes(p, w).map((o) => (
           <button className="action" key={o.id} onClick={() => select(o.id)}>
-            {o.kind} · {o.w} mm
+            {tr(o.kind)} · {o.w} {tr('mm')}{' '}
           </button>
         ))}
         {(['door', 'window'] as const).map((kind) => (
           <button className="wide" key={kind} onClick={() => edit((p) => addOpening(p, w, kind).id)}>
-            Add {kind}
+            {tr('Add')} {tr(kind)}
           </button>
         ))}
       </section>
@@ -345,29 +436,31 @@ function OpeningPanel({ o }: { o: Opening }) {
       <InspectorTitle name={o.kind[0].toUpperCase() + o.kind.slice(1)} deletable />
       <section>
         <div className="row">
-          <Field label="Opening width" short="Width" value={o.w} change={(w) => patch({ w })} />
-          <Field label="Opening height" short="Height" value={o.h} change={(h) => patch({ h })} />
+          <Field label={tr('Opening width')} short="Width" value={o.w} change={(w) => patch({ w })} />
+          <Field label={tr('Opening height')} short="Height" value={o.h} change={(h) => patch({ h })} />
         </div>
-        <Field label="Center from wall start" value={o.at} change={(at) => patch({ at })} />
-        {o.kind === 'window' && <Field label="Sill" value={o.sill} change={(sill) => patch({ sill })} />}
+        <Field label={tr('Center from wall start')} value={o.at} change={(at) => patch({ at })} />
+        {o.kind === 'window' && (
+          <Field label={tr('Sill')} value={o.sill} change={(sill) => patch({ sill })} />
+        )}
         {o.kind === 'door' && (
           <>
             <button className="wide" onClick={() => patch({ open: !o.open })}>
-              {o.open ? 'Close' : 'Open'} door
+              {tr(o.open ? 'Close' : 'Open')} {tr('door')}{' '}
             </button>
             <button className="wide" onClick={() => patch({ flip: !o.flip })}>
-              Reverse swing
+              {tr('Reverse swing')}{' '}
             </button>
             {[...obstruction].map(([id, angle]) => (
               <p className="warning" key={id}>
-                Swing meets {p.items.find((i) => i.id === id)?.name} at about {angle}°. Move it clear of
-                the door.
+                {tr('Swing meets')} {p.items.find((i) => i.id === id)?.name} {tr('at about')} {angle}
+                {tr('°. Move it clear of the door.')}{' '}
               </p>
             ))}
           </>
         )}
         <button className="wide" onClick={() => select(o.wall)}>
-          Select wall
+          {tr('Select wall')}{' '}
         </button>
       </section>
     </>
@@ -394,7 +487,7 @@ export function Inspector() {
           <InspectorTitle name={r.name} deletable />
           <section>
             <TextField
-              label="Room name"
+              label={tr('Room name')}
               value={r.name}
               change={(name) =>
                 edit((p) => {
@@ -402,15 +495,22 @@ export function Inspector() {
                 })
               }
             />
-            <h3>Net floor area</h3>
-            <strong>{net(p, r).toFixed(2)} m²</strong>
-            <p>Gross · {(area(corners(p, r)) / 1e6).toFixed(2)} m²</p>
+            <h3>{tr('Net floor area')}</h3>
+            <strong>
+              {net(p, r).toFixed(2)} {tr('m²')}
+            </strong>
             <p>
-              {inUnit(Math.round(b.w), unit)} × {inUnit(Math.round(b.d), unit)} {unit} inner bounds
+              {tr('Gross ·')} {(area(corners(p, r)) / 1e6).toFixed(2)} {tr('m²')}
             </p>
-            <p>Perimeter · {(perimeter(pts) / 1000).toFixed(2)} m</p>
+            <p>
+              {inUnit(Math.round(b.w), unit)} × {inUnit(Math.round(b.d), unit)} {tr(unit)}{' '}
+              {tr('inner bounds')}{' '}
+            </p>
+            <p>
+              {tr('Perimeter ·')} {(perimeter(pts) / 1000).toFixed(2)} {tr('m')}
+            </p>
             <label className="spread">
-              Outdoor floor
+              {tr('Outdoor floor')}{' '}
               <input
                 type="checkbox"
                 checked={!!r.outdoor}
@@ -422,8 +522,41 @@ export function Inspector() {
               />
             </label>
             {!r.outdoor && (
+              <Field
+                label={tr('Ceiling drop')}
+                value={r.drop ?? 0}
+                change={(drop) =>
+                  edit((p) => {
+                    p.rooms.find((t) => t.id === id)!.drop = drop
+                  })
+                }
+              />
+            )}
+            <div className="row">
+              <Field
+                label={tr('Tile scale')}
+                raw="×"
+                value={r.repeat ?? 1}
+                change={(repeat) =>
+                  edit((p) => {
+                    p.rooms.find((t) => t.id === id)!.repeat = repeat
+                  })
+                }
+              />
+              <Field
+                label={tr('Pattern angle')}
+                raw="°"
+                value={r.rotation ?? 0}
+                change={(rotation) =>
+                  edit((p) => {
+                    p.rooms.find((t) => t.id === id)!.rotation = rotation
+                  })
+                }
+              />
+            </div>
+            {!r.outdoor && (
               <label className="spread">
-                Ceiling color
+                {tr('Ceiling color')}{' '}
                 <input
                   type="color"
                   value={r.ceiling}
@@ -436,7 +569,7 @@ export function Inspector() {
               </label>
             )}
             <label>
-              Flooring
+              {tr('Flooring')}{' '}
               <select
                 value={r.floor}
                 onChange={(e) =>
@@ -446,18 +579,20 @@ export function Inspector() {
                 }
               >
                 {floorOptions.map((f) => (
-                  <option key={f}>{f}</option>
+                  <option key={f} value={f}>
+                    {tr(f)}
+                  </option>
                 ))}
               </select>
             </label>
           </section>
           <section>
-            <h3>Walls</h3>
+            <h3>{tr('Walls')}</h3>
             {p.walls
               .filter((w) => r.loop.includes(w.a) && r.loop.includes(w.b))
               .map((w, j) => (
                 <button key={w.id} className="action" onClick={() => select(w.id)}>
-                  Wall {j + 1} · {inUnit(Math.round(line(p, w).len), unit)} {unit}
+                  {tr('Wall')} {j + 1} · {inUnit(Math.round(line(p, w).len), unit)} {tr(unit)}
                 </button>
               ))}
           </section>
@@ -466,29 +601,33 @@ export function Inspector() {
         <>
           <InspectorTitle name="Apartment" />
           <section>
-            <h3>Net floor area</h3>
-            <strong>{p.rooms.reduce((s, r) => s + net(p, r), 0).toFixed(2)} m²</strong>
+            <h3>{tr('Net floor area')}</h3>
+            <strong>
+              {p.rooms.reduce((s, r) => s + net(p, r), 0).toFixed(2)} {tr('m²')}
+            </strong>
             <p>
-              {p.rooms.length} rooms · {p.items.length} objects
+              {p.rooms.length} {tr('rooms ·')} {p.items.length} {tr('objects')}{' '}
             </p>
           </section>
         </>
       )}
       <section>
-        <h3>Furniture subtotal</h3>
+        <h3>{tr('Furniture subtotal')}</h3>
         <b>
           {p.items.reduce((s, i) => s + (i.price ?? 0) * (i.quantity ?? 1), 0).toLocaleString('en-US')}{' '}
-          EGP
+          {tr('EGP')}{' '}
         </b>
         {p.items.some((i) => i.price === null) && (
-          <p>{p.items.filter((i) => i.price === null).length} items without prices</p>
+          <p>
+            {p.items.filter((i) => i.price === null).length} {tr('items without prices')}
+          </p>
         )}
       </section>
       <section>
-        <h3>Project objects</h3>
+        <h3>{tr('Project objects')}</h3>
         {[...p.rooms, ...p.openings, ...p.items].map((t) => (
           <button key={t.id} className="action" onClick={() => select(t.id)}>
-            {'name' in t ? t.name : t.kind + ' · ' + t.w + ' mm'}
+            {'name' in t ? tr(t.name) : tr(t.kind) + ' · ' + t.w + ' mm'}
           </button>
         ))}
       </section>

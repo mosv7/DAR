@@ -4,10 +4,11 @@ import { get } from '@dar/editor-core'
 
 import * as T from 'three'
 import { meters as m, type Project, type Wall, type Room, type Opening } from '@dar/domain'
+import { junction } from '@dar/geometry/joins'
 import { blocks, corners, holes, line } from '@dar/geometry'
 import { pattern } from '@dar/materials'
 import { select } from '@dar/editor-core'
-type Props = { p: Project; selected: string; cut: boolean; roof: boolean }
+type Props = { p: Project; selected: string; cut: boolean; roof: boolean; heading: number }
 const trim = '#9c724e'
 function Block({
   x = 0,
@@ -171,15 +172,23 @@ function Floor({ p, r, active, roof }: { p: Project; r: Room; active: boolean; r
     [p, r],
   )
 
+  const floor = useMemo(() => {
+    const t = pattern(r.floor).clone()
+    t.repeat.multiplyScalar(1 / (r.repeat ?? 1))
+    t.rotation = ((r.rotation ?? 0) * Math.PI) / 180
+    t.needsUpdate = true
+    return t
+  }, [r.floor, r.repeat, r.rotation])
+  useEffect(() => () => floor.dispose(), [floor])
   const height = Math.max(
     ...p.walls.filter((w) => r.loop.includes(w.a) && r.loop.includes(w.b)).map((w) => w.h + w.e),
   )
   return (
     <group>
       {roof && !r.outdoor && (
-        <mesh position-y={m(height)} rotation-x={-Math.PI / 2}>
+        <mesh position-y={m(height - (r.drop ?? 0))} rotation-x={-Math.PI / 2}>
           <shapeGeometry args={[shape]} />
-          <meshStandardMaterial side={T.BackSide} color={r.ceiling} />
+          <meshStandardMaterial side={T.DoubleSide} color={r.ceiling} />
         </mesh>
       )}
       <mesh
@@ -193,25 +202,23 @@ function Floor({ p, r, active, roof }: { p: Project; r: Room; active: boolean; r
         }}
       >
         <extrudeGeometry args={[shape, { depth: 0.19, bevelEnabled: false }]} />
-        <meshStandardMaterial
-          map={pattern(r.floor)}
-          color={active ? '#b3e2df' : 'white'}
-          roughness={0.8}
-        />
+        <meshStandardMaterial map={floor} color={active ? '#b3e2df' : 'white'} roughness={0.8} />
       </mesh>
     </group>
   )
 }
 export const Architecture = memo(
-  function Architecture({ p, selected, cut, roof }: Props) {
-    const back = Math.min(...p.vertices.map((v) => v.y)),
-      front = Math.max(...p.vertices.map((v) => v.y)) - back
+  function Architecture({ p, selected, cut, roof, heading }: Props) {
+    const depth = (v: { x: number; y: number }) => v.x * Math.sin(heading) + v.y * Math.cos(heading)
+    const back = Math.min(...p.vertices.map(depth)),
+      front = Math.max(...p.vertices.map(depth)) - back
     function low(w: Wall) {
       const { a, b } = line(p, w)
       return (
         cut &&
-        ((Math.min(a.y, b.y) - back > front * 0.44 && Math.abs(a.x - b.x) > Math.abs(a.y - b.y)) ||
-          Math.min(a.y, b.y) - back > front * 0.77)
+        ((Math.min(depth(a), depth(b)) - back > front * 0.44 &&
+          Math.abs(depth(a) - depth(b)) < Math.hypot(a.x - b.x, a.y - b.y) * 0.71) ||
+          Math.min(depth(a), depth(b)) - back > front * 0.77)
       )
     }
     return (
@@ -225,8 +232,12 @@ export const Architecture = memo(
         {p.vertices.map((v) => {
           const walls = p.walls.filter((w) => w.a === v.id || w.b === v.id)
           if (!walls.length) return null
-          const h = m(Math.max(...walls.map((w) => (low(w) ? Math.min(660, w.h) : w.h)))),
-            t = m(Math.max(...walls.map((w) => w.t)))
+          const points = junction(p, v, walls)
+          if (!points.length) return null
+          const h = m(Math.min(...walls.map((w) => w.e + (low(w) ? Math.min(660, w.h) : w.h)))),
+            bottom = m(Math.max(...walls.map((w) => w.e)))
+          if (bottom >= h) return null
+          const shape = new T.Shape(points.map((q) => new T.Vector2(m(q.x - v.x), -m(q.y - v.y))))
           return (
             <group
               key={v.id}
@@ -236,8 +247,14 @@ export const Architecture = memo(
                 if (get().mode !== 'Walk') select(walls[0].id)
               }}
             >
-              <Block y={h / 2 - 0.001} h={h} w={t + 0.001} d={t + 0.001} color={walls[0].left} />
-              <Block y={h} h={0.005} w={t + 0.002} d={t + 0.002} color="#504942" />
+              <mesh castShadow receiveShadow position-y={bottom} rotation-x={-Math.PI / 2}>
+                <extrudeGeometry args={[shape, { depth: h - bottom, bevelEnabled: false }]} />
+                <meshStandardMaterial color={walls[0].left} />
+              </mesh>
+              <mesh position-y={h + 0.003} rotation-x={-Math.PI / 2}>
+                <shapeGeometry args={[shape]} />
+                <meshStandardMaterial color="#504942" />
+              </mesh>
             </group>
           )
         })}
@@ -250,6 +267,7 @@ export const Architecture = memo(
     a.p.rooms === b.p.rooms &&
     a.p.openings === b.p.openings &&
     a.selected === b.selected &&
+    a.heading === b.heading &&
     a.cut === b.cut &&
     a.roof === b.roof,
 )

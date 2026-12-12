@@ -1,15 +1,16 @@
+import { arabic, tr } from '@dar/i18n'
 import { useRef, useState } from 'react'
 import {
   CheckCircle2,
   ChevronDown,
   FilePlus2,
-  FolderOpen,
   Import,
   Redo2,
   Settings2,
   Undo2,
   Upload,
 } from 'lucide-react'
+import { Thumbnail } from './Thumbnail'
 import { portable, importPortable } from '@dar/persistence/files'
 import { empty, uid, type Unit } from '@dar/domain'
 import { garden } from '@dar/editor-core/demo'
@@ -18,6 +19,7 @@ import { library } from '@dar/persistence'
 import { Field, Menu, Action, TextField } from './Controls'
 import { download } from './download'
 import { Designs } from './Designs'
+import { Views, Render } from './Views'
 import { Estimate } from './Estimate'
 import { csv } from '@dar/estimation'
 export function Toolbar() {
@@ -26,6 +28,18 @@ export function Toolbar() {
   const [compare, show] = useState(false)
   const file = useRef<HTMLInputElement>(null)
   const [recent, update] = useState<{ id: string; name: string }[]>([])
+  async function recover() {
+    try {
+      const previous = await library.previous(p.id)
+      if (!previous) {
+        report('No previous saved version')
+        return
+      }
+      load({ ...previous, id: uid(), name: previous.name.slice(0, 85) + ' recovered' })
+    } catch (error) {
+      report(error)
+    }
+  }
   async function open(id: string) {
     try {
       const current = get().p
@@ -49,7 +63,7 @@ export function Toolbar() {
         >
           <path d="M1 24V11a8.5 8.5 0 0 1 17 0v13H1zm17 0V11a8.5 8.5 0 0 1 17 0v13H18z" />
         </svg>
-        DAR / Studio
+        {tr('DAR / Studio')}{' '}
       </strong>
       <div
         className="project"
@@ -57,7 +71,7 @@ export function Toolbar() {
         onFocus={() => library.recent().then(update).catch(report)}
       >
         <Menu
-          label="File menu"
+          label={tr('File menu')}
           trigger={
             <>
               <span>{p.name}</span>
@@ -66,7 +80,7 @@ export function Toolbar() {
           }
         >
           <TextField
-            label="Project name"
+            label={tr('Project name')}
             value={p.name}
             change={(name) =>
               edit((p) => {
@@ -75,21 +89,22 @@ export function Toolbar() {
             }
           />
           <Action run={() => load(empty())}>
-            <FilePlus2 /> New project
+            <FilePlus2 /> {tr('New project')}{' '}
           </Action>
-          <Action run={() => load(garden())}>Open demo copy</Action>
+          <Action run={() => load(garden())}>{tr('Open demo copy')}</Action>
           <Action run={() => load({ ...get().p, id: uid(), name: get().p.name.slice(0, 94) + ' copy' })}>
-            Save as copy
+            {tr('Save as copy')}{' '}
           </Action>
-          <Action run={() => show(true)}>Designs & walkability</Action>
+          <Action run={() => void recover()}>{tr('Recover previous save as copy')}</Action>
+          <Action run={() => show(true)}>{tr('Designs & walkability')}</Action>
           <Action run={() => file.current?.click()}>
-            <Import /> Import .dar
+            <Import /> {tr('Import .dar')}{' '}
           </Action>
-          <h3>Recent projects</h3>
+          <h3>{tr('Recent projects')}</h3>
           {recent.map((r) => (
             <Action key={r.id} run={() => open(r.id)}>
-              <FolderOpen />
-              {r.name}
+              <Thumbnail id={r.id} />
+              {tr(r.name)}
             </Action>
           ))}
         </Menu>
@@ -98,7 +113,7 @@ export function Toolbar() {
         hidden
         type="file"
         accept=".dar"
-        aria-label="Import project"
+        aria-label={tr('Import project')}
         ref={file}
         onChange={async (e) => {
           const f = e.target.files?.[0]
@@ -106,46 +121,83 @@ export function Toolbar() {
           if (!f) return
           try {
             if (f.size > 16000000) throw Error('File exceeds 16 MB')
-            load(await importPortable(new Uint8Array(await f.arrayBuffer())))
+            const current = get().p
+            const project = await importPortable(new Uint8Array(await f.arrayBuffer()))
+            await library.save(project)
+            if (get().p === current) load(project)
+            else report('Imported design saved to Recent projects')
           } catch (err) {
             report(err)
           }
         }}
       />
       <div className="history">
-        <button title="Undo" aria-label="Undo" disabled={!past.length} onClick={() => history()}>
+        <button
+          title={tr('Undo')}
+          aria-label={tr('Undo')}
+          disabled={!past.length}
+          onClick={() => history()}
+        >
           <Undo2 />
         </button>
-        <button title="Redo" aria-label="Redo" disabled={!future.length} onClick={() => history(true)}>
+        <button
+          title={tr('Redo')}
+          aria-label={tr('Redo')}
+          disabled={!future.length}
+          onClick={() => history(true)}
+        >
           <Redo2 />
         </button>
       </div>
-      <button className="save" aria-label="Save" title="Save" onClick={() => save()}>
+      <button className="save" aria-label={tr('Save')} title={tr('Save')} onClick={() => save()}>
         {status === 'Saved' && <CheckCircle2 />}
-        <span>{status}</span>
+        <span>{tr(status)}</span>
       </button>
       {compare && <Designs close={() => show(false)} />}
+      <Views />
       <Estimate />
-      <Menu label="Settings" trigger={<Settings2 />}>
-        <h3>View settings</h3>
+      <Menu label={tr('Settings')} trigger={<Settings2 />}>
+        <h3>{tr('View settings')}</h3>
         <label>
-          Units
+          Language / اللغة
+          <select
+            aria-label="Language / اللغة"
+            value={arabic ? 'ar' : 'en'}
+            onChange={async (e) => {
+              const lang = e.target.value
+              await save()
+              if (get().status === 'Saved') {
+                localStorage.setItem('dar.language', lang)
+                location.reload()
+              }
+            }}
+          >
+            <option value="en">English</option>
+            <option value="ar">العربية</option>
+          </select>
+        </label>
+        <label>
+          {tr('Units')}{' '}
           <select value={unit} onChange={(e) => set({ unit: e.target.value as Unit })}>
             {['mm', 'cm', 'm'].map((v) => (
-              <option key={v}>{v}</option>
+              <option key={v} value={v}>
+                {tr(v)}
+              </option>
             ))}
           </select>
         </label>
         <label>
-          Render quality
+          {tr('Render quality')}{' '}
           <select value={quality} onChange={(e) => set({ quality: e.target.value })}>
             {['Performance', 'Balanced', 'High', 'Ultra', 'Final Render'].map((v) => (
-              <option key={v}>{v}</option>
+              <option key={v} value={v}>
+                {tr(v)}
+              </option>
             ))}
           </select>
         </label>
         <label>
-          Exposure
+          {tr('Exposure')}{' '}
           <input
             type="range"
             min=".4"
@@ -156,27 +208,27 @@ export function Toolbar() {
           />
         </label>
         <details>
-          <summary>Walk settings</summary>
+          <summary>{tr('Walk settings')}</summary>
           <Field
-            label="Eye height"
+            label={tr('Eye height')}
             value={eye}
             change={(eye) => set({ eye: Math.max(500, Math.min(1800, eye)) })}
           />
           <Field
-            label="Movement speed"
+            label={tr('Movement speed')}
             raw="m/s"
             value={speed}
             change={(speed) => set({ speed: Math.max(0.2, Math.min(5, speed)) })}
           />
           <Field
-            label="Field of view"
+            label={tr('Field of view')}
             raw="°"
             value={fov}
             change={(fov) => set({ fov: Math.max(40, Math.min(105, fov)) })}
           />
         </details>
         <label className="spread">
-          Dark theme
+          {tr('Dark theme')}{' '}
           <input
             type="checkbox"
             defaultChecked={document.documentElement.classList.contains('dark')}
@@ -184,25 +236,24 @@ export function Toolbar() {
           />
         </label>
         <label className="spread">
-          Plan grid
+          {tr('Plan grid')}{' '}
           <input type="checkbox" checked={grid} onChange={() => set({ grid: !grid })} />
         </label>
         <label className="spread">
-          Cutaway
-          <input type="checkbox" checked={cut} onChange={() => set({ cut: !cut })} />
+          {tr('Cutaway')} <input type="checkbox" checked={cut} onChange={() => set({ cut: !cut })} />
         </label>
         <label className="spread">
-          Live 3D metrics
+          {tr('Live 3D metrics')}{' '}
           <input type="checkbox" checked={stats} onChange={() => set({ stats: !stats })} />
         </label>
       </Menu>
       <div className="export">
         <Menu
-          label="Export"
+          label={tr('Export')}
           trigger={
             <>
               <Upload />
-              <span>Export</span>
+              <span>{tr('Export')}</span>
             </>
           }
         >
@@ -213,7 +264,7 @@ export function Toolbar() {
                 .catch(report)
             }
           >
-            Portable project (.dar)
+            {tr('Portable project (.dar)')}{' '}
           </Action>
           <Action
             run={() => {
@@ -247,8 +298,9 @@ export function Toolbar() {
               )
             }}
           >
-            Furniture list (.csv)
+            {tr('Furniture list (.csv)')}{' '}
           </Action>
+          <Render />
         </Menu>
       </div>
     </header>

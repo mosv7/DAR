@@ -77,6 +77,7 @@ export function garden() {
     if (w) item.w = w
     if (d) item.d = d
     if (h) item.h = h
+    if (model === 'lamp') item.light = { lumens: 120, kelvin: 2900 }
     p.items.push(item)
   }
   put('sofa', 2530, 6850)
@@ -93,9 +94,9 @@ export function garden() {
   put('vase', 6270, 7900, 0, 760)
   for (let i = 0; i < 4; i++) {
     const a = (i * Math.PI) / 2
-    put('seat', 6270 + Math.round(Math.sin(a) * 890), 7900 - Math.round(Math.cos(a) * 890), i * 90)
+    put('seat', 6270 + Math.round(Math.sin(a) * 960), 7900 - Math.round(Math.cos(a) * 960), i * 90)
   }
-  put('plant', 8090, 6260)
+  put('plant', 7930, 6320)
   put('bed', 1890, 1190)
   put('rug', 1890, 1900, 0, 0, 2850, 2300)
   put('art', 1890, 125)
@@ -106,9 +107,11 @@ export function garden() {
   put('wardrobe', 3900, 1410, 90)
   put('tree', 560, 3150)
   put('desk', 5780, 495)
-  put('seat', 5780, 1130, 180)
+  put('office', 5780, 1210, 180)
+  put('monitor', 5840, 350, 0, 770)
+  put('shelf', 6510, 220, 0, 1660, 820)
   put('lamp', 5230, 450, 0, 770)
-  put('plant', 6820, 650)
+  put('plant', 6880, 650, 0, 0, 550, 550, 1210)
   put('console', 6950, 2300, 90, 0, 1300)
   put('bed', 10210, 1400, 90, 0, 1480, 2090)
   put('rug', 9670, 1440, 0, 0, 2500, 2350)
@@ -121,9 +124,12 @@ export function garden() {
   for (const [i, m] of ['counter', 'hob', 'sink', 'counter', 'fridge'].entries())
     put(m, 10935, 6300 + i * 880, 90, 0, 860)
   put('console', 9510, 6090)
+  put('mirror', 9780, 4010, 0, 1150, 570, 40, 910)
+  put('wallcabinet', 11120, 6300, 90, 1520, 860)
+  put('worktop', 9510, 6090, 0, 650, 1850, 470)
   put('console', 1550, 4280)
   put('art', 1550, 4040)
-  put('tree', 370, 5260, 0, 0, 600, 600, 1400)
+  put('tree', 430, 5260, 0, 0, 600, 600, 1400)
   put('plant', 600, 11030)
   put('chair', 1850, 11140, 196, 0, 750, 750)
   put('side', 2660, 11140)

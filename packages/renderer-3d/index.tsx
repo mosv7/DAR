@@ -1,13 +1,29 @@
-import { memo, useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from 'react'
+import { tr } from '@dar/i18n'
+import { sun, temperature } from '@dar/lighting'
+import { uid } from '@dar/domain'
+import { sceneAPI } from './bridge'
+import { inside } from '@dar/geometry/network'
+import { corners } from '@dar/geometry'
+import {
+  useMemo,
+  memo,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type MutableRefObject,
+} from 'react'
 import { Canvas, useThree, type ThreeEvent, useFrame } from '@react-three/fiber'
 import { Html, OrbitControls } from '@react-three/drei'
 import * as T from 'three'
 import { meters as m, rad, inUnit, type Point, type Item } from '@dar/domain'
 import { bounds } from '@dar/geometry'
+import { make } from '@dar/furniture'
+import { surfaceHeight } from '@dar/spatial-analysis/footprints'
 import { buildModel, surface } from '@dar/furniture/models'
 import { pattern } from '@dar/materials'
 import { edit, get, place, select, set, useStudio } from '@dar/editor-core'
-import { transform } from '@dar/editor-core/items'
+import { transform } from '@dar/editor-core'
 import { Walk } from './Walk'
 import { Architecture } from './Architecture'
 const ground = new T.Plane(new T.Vector3(0, 1, 0), 0)
@@ -35,7 +51,8 @@ const Furniture = memo(function Furniture({
   function down(e: ThreeEvent<PointerEvent>) {
     if (e.button !== 0 || get().mode === 'Walk') return
     e.stopPropagation()
-    select(i.id)
+    select(i.id, e.ctrlKey || e.metaKey, true)
+    if (e.ctrlKey || e.metaKey) return
     if (i.locked) return
     const q = project(e.ray)
     if (!q) return
@@ -48,6 +65,8 @@ const Furniture = memo(function Furniture({
     const q = project(e.ray)?.sub(drag.current)
     if (!q) return
     const snap = e.altKey ? 1000 : 20
+    root.current.position.x = m(i.x)
+    root.current.position.z = m(i.y)
     if (!e.shiftKey || Math.abs(q.x - m(i.x)) > Math.abs(q.z - m(i.y)))
       root.current.position.x = Math.round(q.x * snap) / snap
     if (!e.shiftKey || Math.abs(q.z - m(i.y)) >= Math.abs(q.x - m(i.x)))
@@ -71,8 +90,8 @@ const Furniture = memo(function Furniture({
   return (
     <group position={[m(i.x), m(i.e), m(i.y)]} rotation-y={-rad(i.angle)} ref={root}>
       <mesh
-        geometry={buildModel(i.model, i.finish)}
-        material={surface(i.roughness, i.metalness)}
+        geometry={buildModel(i.model, i.finish, i.cabinet)}
+        material={surface(i.roughness, i.metalness, i.texture, i.textureScale, i.mapping, i.opacity)}
         scale={[w, h, d]}
         castShadow
         receiveShadow
@@ -82,6 +101,14 @@ const Furniture = memo(function Furniture({
         onPointerUp={up}
         onClick={(e) => e.stopPropagation()}
       />
+      {i.light && i.light.lumens > 0 && (
+        <pointLight
+          color={temperature(i.light.kelvin)}
+          intensity={i.light.lumens / 100}
+          distance={7}
+          position-y={i.e > 1800 ? -0.06 : h + 0.06}
+        />
+      )}
       {i.model !== 'rug' && i.e < 100 && (
         <mesh position-y={0.022} rotation-x={-Math.PI / 2} raycast={() => null}>
           <planeGeometry args={[w * 1.72, d * 1.75]} />
@@ -90,11 +117,11 @@ const Furniture = memo(function Furniture({
       )}
       {selected && (
         <>
-          <lineSegments position-y={h / 2} raycast={() => null}>
+          <lineSegments name="Selection" position-y={h / 2} raycast={() => null}>
             <edgesGeometry args={[new T.BoxGeometry(w + 0.02, h + 0.02, d + 0.02)]} />
             <lineBasicMaterial color="#10b7ae" depthTest={false} transparent opacity={0.88} />
           </lineSegments>
-          <group position={[0, h + 0.16, -d / 2]}>
+          <group name="Selection" position={[0, h + 0.16, -d / 2]}>
             <mesh>
               <boxGeometry args={[w, 0.021, 0.021]} />
               <meshBasicMaterial color="#302c25" />
@@ -107,7 +134,7 @@ const Furniture = memo(function Furniture({
             ))}
             <Html center style={{ pointerEvents: 'none' }} zIndexRange={[4, 1]}>
               <span className="measure">
-                {inUnit(i.w, unit)} {unit}
+                {inUnit(i.w, unit)} {tr(unit)}
               </span>
             </Html>
           </group>
@@ -149,33 +176,142 @@ function Scene({
 }: {
   mapping: MutableRefObject<((x: number, y: number) => Point | undefined) | null>
 }) {
-  const { p, fit, selected, cut, quality, stats, exposure, mode } = useStudio()
+  const {
+    p: all,
+    fit,
+    selected,
+    extra,
+    cut,
+    quality,
+    stats,
+    exposure,
+    mode,
+    section,
+    roof,
+    isolate,
+    cameraId,
+    adaptive,
+    fov,
+  } = useStudio()
+  const [heading, turn] = useState(0)
+  const p = useMemo(() => {
+    const room = all.rooms.find((r) => r.id === isolate)
+    if (!room) return all
+    const vertices = corners(all, room)
+    const walls = all.walls.filter((w) =>
+      room.loop.some((a, i) => {
+        const b = room.loop[(i + 1) % room.loop.length]
+        return (w.a === a && w.b === b) || (w.b === a && w.a === b)
+      }),
+    )
+    return {
+      ...all,
+      vertices,
+      walls,
+      rooms: [room],
+      openings: all.openings.filter((o) => walls.some((w) => w.id === o.wall)),
+      items: all.items.filter((i) => inside(vertices, i)),
+    }
+  }, [all, isolate])
+  const solar = p.daylight ? sun(p.daylight) : null
+  const view = p.cameras?.find((v) => v.id === cameraId)
+  const direction = () =>
+    turn(
+      (Math.round(
+        Math.atan2(
+          camera.position.x - (orbit.current?.target.x ?? cx),
+          camera.position.z - (orbit.current?.target.z ?? cz),
+        ) /
+          (Math.PI / 4),
+      ) *
+        Math.PI) /
+        4,
+    )
   const walk = mode === 'Walk'
-  const { camera, size, gl, invalidate } = useThree(),
+  const { camera, scene, size, gl, invalidate, setDpr } = useThree(),
     orbit = useRef<Controls | null>(null)
   const { x, y, w, d } = bounds(p.vertices),
     cx = m(x + w / 2),
     cz = m(y + d / 2)
   useLayoutEffect(() => {
     if (walk) return
-    const c = camera as T.OrthographicCamera
-    c.position.set(cx + 3.2, 20, cz + 14.3)
-    c.zoom =
-      Math.min(
-        size.width / (m(w) + m(d) * 0.165 + 0.48),
-        size.height / (m(d) * 0.83 + m(w) * 0.143 + 2.68),
-      ) * 0.94
+    const c = camera
+    const target = new T.Vector3(cx, 0.65, cz)
+    if (view) {
+      c.position.fromArray(view.eye)
+      target.fromArray(view.target)
+      c.zoom = view.zoom
+    } else if (c instanceof T.PerspectiveCamera) {
+      const length = Math.max(5, m(w) / c.aspect, m(d)) * 1.2
+      c.position.set(cx + 0.22 * length, length * 0.76, cz + length * 0.9)
+      c.zoom = 1
+    } else {
+      c.position.set(cx + 3.2, 20, cz + 14.3)
+      c.zoom =
+        Math.min(
+          size.width / (m(w) + m(d) * 0.165 + 0.48),
+          size.height / (m(d) * 0.83 + m(w) * 0.143 + 2.68),
+        ) * 0.94
+    }
     c.updateProjectionMatrix()
-    orbit.current?.target.set(cx, 0.65, cz)
+    orbit.current?.target.copy(target)
     orbit.current?.update()
-    c.lookAt(cx, 0.65, cz)
+    c.lookAt(target)
+    direction()
     invalidate()
-  }, [camera, fit, size, cx, cz, w, d, invalidate])
+  }, [camera, fit, size, cx, cz, w, d, invalidate, view, walk])
   useLayoutEffect(() => {
+    if (camera instanceof T.PerspectiveCamera && !walk) {
+      camera.fov = fov
+      camera.updateProjectionMatrix()
+      invalidate()
+    }
+  }, [camera, walk, fov, invalidate])
+  useEffect(() => {
+    sceneAPI.capture = (name) => ({
+      id: uid(),
+      name,
+      eye: camera.position.toArray(),
+      target: (orbit.current?.target ?? new T.Vector3()).toArray(),
+      fov,
+      zoom: camera.zoom,
+      perspective: mode === 'Camera',
+    })
+    sceneAPI.png = () =>
+      new Promise((resolve, reject) => {
+        const helpers: T.Object3D[] = []
+        scene.traverseVisible((o) => {
+          if (o.name === 'Selection') helpers.push(o)
+        })
+        helpers.forEach((o) => (o.visible = false))
+        try {
+          gl.render(scene, camera)
+          gl.domElement.toBlob(
+            (blob) => (blob ? resolve(blob) : reject(Error('Image export failed'))),
+            'image/png',
+          )
+        } finally {
+          helpers.forEach((o) => (o.visible = true))
+          invalidate()
+        }
+      })
+    sceneAPI.export = async () => {
+      const { glb } = await import('./export')
+      return glb(scene, camera)
+    }
+    return () => {
+      delete sceneAPI.png
+      delete sceneAPI.capture
+      delete sceneAPI.export
+    }
+  }, [camera, scene, mode, fov])
+  const original = useRef(0)
+  useLayoutEffect(() => {
+    gl.clippingPlanes = section && !walk ? [new T.Plane(new T.Vector3(0, -1, 0), section / 1000)] : []
     gl.shadowMap.autoUpdate = false
     gl.shadowMap.needsUpdate = true
     invalidate()
-  }, [gl, p, cut, quality, walk, invalidate])
+  }, [gl, p, heading, cut, roof, section, quality, walk, invalidate])
   useEffect(() => {
     gl.toneMappingExposure = exposure
     invalidate()
@@ -215,20 +351,38 @@ function Scene({
           makeDefault
           enableDamping={false}
           maxPolarAngle={Math.PI * 0.49}
-          minZoom={2}
+          onStart={() => {
+            if (adaptive && !original.current) {
+              original.current = gl.getPixelRatio()
+              setDpr(Math.max(0.6, original.current * 0.75))
+            }
+          }}
+          onEnd={() => {
+            direction()
+            if (original.current) {
+              setDpr(original.current)
+              original.current = 0
+            }
+            invalidate()
+          }}
+          minZoom={0.1}
           maxZoom={1200}
         />
       )}
-      <hemisphereLight intensity={1.67} color="#fff7ea" groundColor="#e9d4c6" />
+      <hemisphereLight
+        intensity={solar ? 0.14 + Math.max(0, solar.y) * 1.8 : 1.67}
+        color="#fff7ea"
+        groundColor="#e9d4c6"
+      />
       <directionalLight
         key={resolution}
-        position={[cx - 5.5, 11, cz + 6]}
+        position={solar ? [cx + solar.x * 15, solar.y * 15, cz + solar.z * 15] : [cx - 5.5, 11, cz + 6]}
         onUpdate={(l) => {
           l.target.position.set(cx, 0, cz)
           l.target.updateMatrixWorld()
         }}
-        intensity={2.32}
-        color="#ffe4c1"
+        intensity={solar ? Math.min(2.6, Math.max(0, solar.y * 8)) : 2.32}
+        color={solar ? temperature(2500 + Math.max(0, solar.y) * 4000) : '#ffe4c1'}
         castShadow={quality !== 'Performance'}
         shadow-mapSize={[resolution, resolution]}
         shadow-normalBias={0.014}
@@ -239,9 +393,20 @@ function Scene({
         shadow-camera-top={10}
         shadow-camera-bottom={-10}
       />
-      <Architecture roof={walk} p={p} selected={walk ? '' : archSelected} cut={!walk && cut} />
+      <Architecture
+        heading={heading}
+        roof={walk || roof}
+        p={p}
+        selected={walk ? '' : archSelected}
+        cut={!walk && cut}
+      />
       {p.items.map((item) => (
-        <Furniture key={item.id} item={item} selected={!walk && item.id === selected} orbit={orbit} />
+        <Furniture
+          key={item.id}
+          item={item}
+          selected={!walk && (item.id === selected || extra.includes(item.id))}
+          orbit={orbit}
+        />
       ))}
       {stats && <Metrics />}
     </>
@@ -249,7 +414,9 @@ function Scene({
 }
 export default function View() {
   const mapping = useRef<((x: number, y: number) => Point | undefined) | null>(null)
-  const { quality, stats, mode } = useStudio()
+  const { quality, stats, mode, dragModel, p } = useStudio()
+  const [ghost, hover] = useState<Point>()
+  const item = ghost && dragModel ? make(dragModel, Math.round(ghost.x), Math.round(ghost.y)) : null
   const walk = mode === 'Walk'
   const [supported] = useState(() => {
     const gl = document.createElement('canvas').getContext('webgl2')
@@ -259,22 +426,28 @@ export default function View() {
   if (!supported)
     return (
       <div className="hint" style={{ pointerEvents: 'auto' }}>
-        WebGL2 unavailable. <button onClick={() => set({ mode: 'Plan' })}>Open Plan</button>
+        {tr('WebGL2 unavailable.')}{' '}
+        <button onClick={() => set({ mode: 'Plan' })}>{tr('Open Plan')}</button>
       </div>
     )
   return (
     <div
       className="viewport"
-      onDragOver={(e) => e.preventDefault()}
+      onDragOver={(e) => {
+        e.preventDefault()
+        hover(mapping.current?.(e.clientX, e.clientY))
+      }}
+      onDragLeave={() => hover(undefined)}
       onDrop={(e) => {
         e.preventDefault()
+        hover(undefined)
         const id = e.dataTransfer.getData('dar')
         if (id) place(id, mapping.current?.(e.clientX, e.clientY))
       }}
     >
       <Canvas
-        key={String(walk)}
-        orthographic={!walk}
+        key={mode}
+        orthographic={mode === '3D'}
         frameloop={stats || walk ? 'always' : 'demand'}
         shadows="soft"
         gl={{ antialias: true, toneMapping: T.ACESFilmicToneMapping }}
@@ -295,6 +468,16 @@ export default function View() {
         }}
       >
         <Scene mapping={mapping} />
+        {item && !walk && (
+          <mesh
+            geometry={buildModel(item.model, item.finish)}
+            dispose={null}
+            scale={[m(item.w), m(item.h), m(item.d)]}
+            position={[m(item.x), m(surfaceHeight(item, p.items)), m(item.y)]}
+          >
+            <meshBasicMaterial transparent vertexColors opacity={0.55} depthWrite={false} />
+          </mesh>
+        )}
       </Canvas>
     </div>
   )

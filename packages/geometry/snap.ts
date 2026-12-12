@@ -1,6 +1,8 @@
 import { type Point, type Project } from '@dar/domain'
 import { distance, line } from './index'
-type Candidate = Point & { kind: 'Endpoint' | 'Midpoint' | 'Wall' | 'Grid' | 'Angle' | 'Free' }
+type Candidate = Point & {
+  kind: 'Endpoint' | 'Midpoint' | 'Wall' | 'Grid' | 'Angle' | 'Free' | 'Parallel' | 'Perpendicular'
+}
 const round = (q: Point, step = 1) => ({
   x: Math.round(q.x / step) * step,
   y: Math.round(q.y / step) * step,
@@ -41,6 +43,21 @@ export function spatialIndex(p: Project) {
         return {
           ...round({ x: start.x + Math.cos(a) * len, y: start.y + Math.sin(a) * len }),
           kind: 'Angle',
+        }
+      }
+      const directions = lines
+        .map((l) => l.angle)
+        .flatMap((a) => [a, a + Math.PI / 2])
+        .map((a, i) => ({ a, i, error: Math.abs(Math.sin(angle - a)) }))
+        .sort((a, b) => a.error - b.error)
+      const closest = directions[0]
+      if (closest?.error < 0.04) {
+        const dx = Math.cos(closest.a),
+          dy = Math.sin(closest.a),
+          len = (q.x - start.x) * dx + (q.y - start.y) * dy
+        return {
+          ...round({ x: start.x + dx * len, y: start.y + dy * len }),
+          kind: closest.i % 2 ? 'Perpendicular' : 'Parallel',
         }
       }
     }

@@ -11,13 +11,22 @@ export function estimate(p: Project) {
     measures[floor] = (measures[floor] ?? 0) + area
     if (room.outdoor) continue
     measures.Ceiling += area
+    const ceiling =
+      Math.max(
+        ...room.loop.map((v, j) => {
+          const w = edge(p, v, room.loop[(j + 1) % room.loop.length])
+          return w.h + w.e
+        }),
+      ) - (room.drop ?? 0)
     for (let i = 0; i < poly.length; i++) {
       const next = (i + 1) % poly.length
-      const wall = edge(p, room.loop[i], room.loop[next])
+      const index = poly[i].edgeIndex
+      const wall = edge(p, room.loop[index], room.loop[(index + 1) % room.loop.length])
       const len = distance(poly[i], poly[next])
-      const openings = holes(p, wall)
-      const gap = openings.reduce((s, o) => s + o.w * o.h, 0)
-      measures['Wall paint'] += Math.max(0, len * wall.h - gap) / 1e6
+      const openings = poly[i].step ? [] : holes(p, wall)
+      const height = Math.min(wall.h, Math.max(0, ceiling - wall.e))
+      const gap = openings.reduce((s, o) => s + o.w * Math.max(0, Math.min(o.h, height - o.sill)), 0)
+      measures['Wall paint'] += Math.max(0, len * height - gap) / 1e6
       measures.Baseboard +=
         Math.max(0, len - openings.filter((o) => !o.sill).reduce((s, o) => s + o.w, 0)) / 1000
     }

@@ -1,13 +1,20 @@
 import { rad, uid, type Item, type Project } from '@dar/domain'
 import { surfaceHeight } from '@dar/spatial-analysis/footprints'
-export function members(p: Project, id: string) {
-  const group = p.items.find((i) => i.id === id)?.group
-  return p.items.filter((i) => i.id === id || (!!group && i.group === group))
+export function members(p: Project, id: string, extra: string[] = []) {
+  const ids = new Set([id, ...extra])
+  const groups = new Set(p.items.filter((i) => ids.has(i.id) && i.group).map((i) => i.group))
+  return p.items.filter((i) => ids.has(i.id) || groups.has(i.group))
 }
-export function transform(p: Project, id: string, patch: Partial<Item>, snap = false) {
+export function transform(
+  p: Project,
+  id: string,
+  patch: Partial<Item>,
+  snap = false,
+  extra: string[] = [],
+) {
   const target = p.items.find((i) => i.id === id)
   if (!target) return
-  const items = members(p, id)
+  const items = members(p, id, extra)
   if (items.some((i) => i.locked) && patch.locked !== false) throw Error('Unlock the selection first')
   const x = target.x,
     y = target.y,

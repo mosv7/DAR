@@ -8,7 +8,12 @@ export default defineConfig({
     actionTimeout: 12000,
     baseURL: 'http://127.0.0.1:5187',
     viewport: { width: 1366, height: 768 },
-    launchOptions: { args: ['--enable-unsafe-swiftshader'] },
+    channel: process.env.DAR_GPU ? 'chromium' : undefined,
+    launchOptions: {
+      args: process.env.DAR_GPU
+        ? ['--enable-gpu', '--use-angle=d3d11', '--force-high-performance-gpu']
+        : ['--enable-unsafe-swiftshader'],
+    },
   },
   webServer: {
     command: 'pnpm preview --host 127.0.0.1 --port 5187 --strictPort',

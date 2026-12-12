@@ -1,29 +1,26 @@
+import { tr } from '@dar/i18n'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Stage, Circle, Layer, Line, Rect, Text, Group, Arc } from 'react-konva'
 import type Konva from 'konva'
+import { junction } from '@dar/geometry/joins'
 import { spatialIndex } from '@dar/geometry/snap'
-import { moveVertex, roomAnchor } from '@dar/geometry/network'
-import {
-  distance,
-  bounds,
-  corners,
-  holes,
-  interior,
-  line,
-  net,
-  addOpening,
-  thickness,
-} from '@dar/geometry'
+import { moveVertex } from '@dar/geometry/network'
+import { distance, bounds, corners, holes, line, addOpening, thickness } from '@dar/geometry'
 import { stroke, createRoom, edit, place, select, set, useStudio } from '@dar/editor-core'
-import { transform } from '@dar/editor-core/items'
+import { transform } from '@dar/editor-core'
+import { catalog } from '@dar/furniture'
+import { RoomLabels } from './RoomLabels'
 import { Underlay } from './Underlay'
 import { rad, inUnit, type Point, type Wall } from '@dar/domain'
 
 const toPoints = (pts: Point[]) => pts.flatMap((q) => [q.x, q.y])
 export default function Plan() {
-  const { p, fit, selected, unit, grid, tool, anchor, marks = [] } = useStudio()
+  const [hover, setHover] = useState<Point>()
+  const { p, fit, selected, extra, dragModel, unit, grid, tool, anchor, marks = [] } = useStudio()
   const snap = useMemo(() => spatialIndex(p), [p])
   const [cursor, mark] = useState<ReturnType<typeof snap>>()
+  const ghost = catalog.find((i) => i.id === dragModel)
+  const active = p.items.find((i) => i.id === selected)
   const wall = p.walls.find((w) => w.id === selected)
   const root = useRef<HTMLDivElement>(null)
   const [size, resize] = useState({ width: 0, height: 0 }),
@@ -135,8 +132,15 @@ export default function Plan() {
       ref={root}
       className="viewport"
       style={{ cursor: tool === 'Select' ? 'default' : 'crosshair' }}
-      onDragOver={(e) => e.preventDefault()}
+      onDragLeave={() => setHover(undefined)}
+      onDragOver={(e) => {
+        e.preventDefault()
+        const a = e.currentTarget.getBoundingClientRect()
+        setHover(point({ x: e.clientX - a.left, y: e.clientY - a.top }))
+      }}
       onDrop={(e) => {
+        e.preventDefault()
+        setHover(undefined)
         const a = e.currentTarget.getBoundingClientRect(),
           model = e.dataTransfer.getData('dar')
         if (model) place(model, point({ x: e.clientX - a.left, y: e.clientY - a.top }))
@@ -200,9 +204,6 @@ export default function Plan() {
             {grid && gridlines}
             {ref && <Underlay key={ref.id} r={ref} />}
             {p.rooms.map((r) => {
-              const inside = interior(p, r),
-                b = bounds(inside),
-                { x: cx, y: cy } = roomAnchor(inside)
               return (
                 <Group
                   key={r.id}
@@ -216,53 +217,26 @@ export default function Plan() {
                     fill={r.id === selected ? '#dbe9df' : '#fffaf1'}
                     points={toPoints(corners(p, r))}
                   />
-                  <Text
-                    listening={false}
-                    x={cx - 90 / k}
-                    y={cy - 20 / k}
-                    width={180 / k}
-                    align="center"
-                    fontSize={14 / k}
-                    fill="#234744"
-                    text={r.name + '\n' + net(p, r).toFixed(2) + ' m²'}
-                    lineHeight={1.4}
-                  />
-                  {r.loop.length === 4 && b.w * k > 100 && (
-                    <Text
-                      listening={false}
-                      x={cx - 65 / k}
-                      y={b.y + 8 / k}
-                      width={130 / k}
-                      align="center"
-                      fontSize={11 / k}
-                      fill="#696052"
-                      text={inUnit(b.w, unit) + ' ' + unit}
-                    />
-                  )}
-                  {r.loop.length === 4 && b.d * k > 100 && (
-                    <Text
-                      listening={false}
-                      x={b.x + 8 / k}
-                      y={cy + 65 / k}
-                      rotation={-90}
-                      width={130 / k}
-                      align="center"
-                      fontSize={11 / k}
-                      fill="#696052"
-                      text={inUnit(b.d, unit) + ' ' + unit}
-                    />
-                  )}
                 </Group>
               )
             })}
+            {p.vertices.map((v) => (
+              <Line
+                key={v.id}
+                closed
+                listening={false}
+                points={toPoints(junction(p, v))}
+                fill="#433f39"
+              />
+            ))}
             {p.walls.map((w) => {
               const { a, len, angle } = line(p, w)
               return (
                 <Group key={w.id} x={a.x} y={a.y} rotation={(angle * 180) / Math.PI}>
                   <Rect
-                    x={-w.t / 2}
+                    x={0}
                     y={-w.t / 2}
-                    width={len + w.t}
+                    width={len}
                     height={w.t}
                     fill={selected === w.id ? '#00837c' : '#433f39'}
                     stroke="transparent"
@@ -316,11 +290,15 @@ export default function Plan() {
                   rotation={i.angle}
                   draggable={!i.locked && tool === 'Select'}
                   listening={tool === 'Select'}
-                  onMouseDown={() => select(i.id)}
+                  onMouseDown={(e) => select(i.id, e.evt.ctrlKey || e.evt.metaKey, true)}
                   onDragEnd={(e) => {
                     const g = e.target,
                       step = e.evt.altKey ? 1 : 50
                     const q = { x: Math.round(g.x() / step) * step, y: Math.round(g.y() / step) * step }
+                    if (e.evt.shiftKey) {
+                      if (Math.abs(q.x - i.x) > Math.abs(q.y - i.y)) q.y = i.y
+                      else q.x = i.x
+                    }
                     g.position(q)
                     if (!edit((p) => transform(p, i.id, q, true))) g.position({ x: i.x, y: i.y })
                   }}
@@ -333,17 +311,56 @@ export default function Plan() {
                     cornerRadius={
                       ['plant', 'tree', 'dining', 'lamp', 'side'].includes(i.model) ? i.w / 2 : 45
                     }
-                    stroke={i.id === selected ? '#008179' : '#79654c'}
-                    strokeWidth={(i.id === selected ? 2 : 1) / k}
+                    stroke={i.id === selected || extra.includes(i.id) ? '#008179' : '#79654c'}
+                    strokeWidth={(i.id === selected || extra.includes(i.id) ? 2 : 1) / k}
                     fill={i.finish}
                     opacity={0.86}
                   />
-                  {i.w * k > 42 && (
+                  {i.model === 'bed' && (
+                    <Group listening={false}>
+                      {[-1, 1].map((s) => (
+                        <Rect
+                          key={s}
+                          x={i.w * (s * 0.22 - 0.19)}
+                          y={-i.d * 0.445}
+                          width={i.w * 0.38}
+                          height={i.d * 0.16}
+                          fill="#f4ecdf"
+                          stroke="#a59074"
+                          strokeWidth={1 / k}
+                          cornerRadius={45}
+                        />
+                      ))}
+                      <Line
+                        points={[-i.w / 2, -i.d * 0.18, i.w / 2, -i.d * 0.18]}
+                        stroke="#806749"
+                        strokeWidth={1 / k}
+                      />
+                    </Group>
+                  )}
+                  {i.model === 'sofa' && (
+                    <Group listening={false}>
+                      <Line
+                        points={[-i.w * 0.48, -i.d * 0.33, i.w * 0.48, -i.d * 0.33]}
+                        stroke="#4b473d"
+                        strokeWidth={1 / k}
+                      />
+                      {[-1, 1].map((s) => (
+                        <Line
+                          key={s}
+                          points={[(s * i.w) / 6, -i.d * 0.33, (s * i.w) / 6, i.d * 0.1]}
+                          stroke="#4b473d"
+                          strokeWidth={1 / k}
+                        />
+                      ))}
+                    </Group>
+                  )}
+                  {i.w * k > 64 && i.d * k > 25 && (i.id === selected || k > 0.13) && (
                     <Text
                       x={-i.w / 2}
                       y={-6 / k}
                       width={i.w}
-                      text={i.name}
+                      text={tr(i.name)}
                       align="center"
                       fontSize={11 / k}
                       fill="#27241f"
@@ -353,6 +370,49 @@ export default function Plan() {
                   )}
                 </Group>
               ))}
+            <RoomLabels p={p} k={k} unit={unit} selected={selected} />
+            {ghost && hover && (
+              <Rect
+                listening={false}
+                x={hover.x - ghost.w / 2}
+                y={hover.y - ghost.d / 2}
+                width={ghost.w}
+                height={ghost.d}
+                opacity={0.58}
+                stroke="#008179"
+                strokeWidth={2 / k}
+                fill={ghost.finish}
+              />
+            )}
+            {active && !active.locked && tool === 'Select' && (
+              <Group x={active.x} y={active.y} rotation={active.angle}>
+                <Line
+                  points={[0, -active.d / 2, 0, -active.d / 2 - 24 / k]}
+                  stroke="#008179"
+                  strokeWidth={1.5 / k}
+                />
+                <Circle
+                  x={0}
+                  y={-active.d / 2 - 24 / k}
+                  radius={6 / k}
+                  fill="#fff"
+                  stroke="#008179"
+                  strokeWidth={2 / k}
+                  draggable
+                  onDragEnd={(e) => {
+                    const node = e.target,
+                      step = e.evt.altKey ? 1 : 15
+                    const delta = (Math.atan2(node.x(), -node.y()) * 180) / Math.PI
+                    node.position({ x: 0, y: -active.d / 2 - 24 / k })
+                    edit((p) =>
+                      transform(p, active.id, {
+                        angle: Math.round((active.angle + delta) / step) * step,
+                      }),
+                    )
+                  }}
+                />
+              </Group>
+            )}
             {tool === 'Calibrate' && (
               <Group listening={false}>
                 <Line stroke="#a95328" strokeWidth={2 / k} points={toPoints(marks)} />
@@ -452,7 +512,7 @@ export default function Plan() {
               : tool === 'Room'
                 ? 'Drag the inside corners or enter dimensions'
                 : 'Click a wall to place the ' + tool.toLowerCase()}{' '}
-          · Esc to cancel
+          {tr('· Esc to cancel')}{' '}
         </div>
       )}
     </div>

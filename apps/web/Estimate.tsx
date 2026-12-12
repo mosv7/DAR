@@ -1,3 +1,4 @@
+import { tr } from '@dar/i18n'
 import { useRef } from 'react'
 import { Calculator, X } from 'lucide-react'
 import { edit, useStudio } from '@dar/editor-core'
@@ -41,19 +42,26 @@ export function Estimate() {
   }
   return (
     <>
-      <button title="Estimate" aria-label="Estimate" onClick={() => dialog.current?.showModal()}>
+      <button
+        title={tr('Estimate')}
+        aria-label={tr('Estimate')}
+        onClick={() => dialog.current?.showModal()}
+      >
         <Calculator />
       </button>
-      <dialog ref={dialog} className="estimate" aria-label="Project estimate">
+      <dialog ref={dialog} className="estimate" aria-label={tr('Project estimate')}>
         <div className="spread">
-          <h2>{p.name} · Estimate</h2>
-          <button aria-label="Close estimate" onClick={() => dialog.current?.close()}>
+          <h2>
+            {p.name} {tr('· Estimate')}
+          </h2>
+          <button aria-label={tr('Close estimate')} onClick={() => dialog.current?.close()}>
             <X />
           </button>
         </div>
         <p>
-          Quantities use interior wall faces. Paint excludes openings. Set coverage per package in the
-          listed unit and enter your own prices.
+          {tr(
+            'Quantities use interior wall faces. Paint excludes openings. Set coverage per package in the listed unit and enter your own prices.',
+          )}{' '}
         </p>
         <div className="row">
           {(['budget', 'labor', 'additional', 'waste'] as const).map((k, n) => (
@@ -73,7 +81,7 @@ export function Estimate() {
           return (
             <section key={m.name} className="rate">
               <div>
-                <h3>{m.name}</h3>
+                <h3>{tr(m.name)}</h3>
                 {m.quantity.toFixed(2)} {m.unit}
                 {m.tiles ? ' · ' + m.tiles + ' tiles at 60 cm' : ''}
               </div>
@@ -93,8 +101,7 @@ export function Estimate() {
                 clear={() => update(null, m.rate.coverage)}
               />
               <div>
-                {m.packs} packs
-                <br />
+                {m.packs} {tr('packs')} <br />
                 {money(m.cost)}
               </div>
             </section>
@@ -102,26 +109,30 @@ export function Estimate() {
         })}
         <section>
           <div className="spread">
-            Catalog items<span>{money(furniture)}</span>
+            {tr('Catalog items')}
+            <span>{money(furniture)}</span>
           </div>
           <div className="spread">
-            <h3>Known costs</h3>
+            <h3>{tr('Known costs')}</h3>
             <strong>{money(known)}</strong>
           </div>
           {remaining !== null && (
             <div className="spread">
-              Remaining after known costs<span>{money(remaining)}</span>
+              {tr('Remaining after known costs')}
+              <span>{money(remaining)}</span>
             </div>
           )}
           {unknown > 0 && (
-            <p className="warning">{unknown} unpriced lines excluded. This estimate is incomplete.</p>
+            <p className="warning">
+              {unknown} {tr('unpriced lines excluded. This estimate is incomplete.')}
+            </p>
           )}
         </section>
         <div className="row">
           <button className="primary" onClick={exportSheet}>
-            Export estimate CSV
+            {tr('Export estimate CSV')}{' '}
           </button>
-          <button onClick={() => window.print()}>Print / Save PDF</button>
+          <button onClick={() => window.print()}>{tr('Print / Save PDF')}</button>
         </div>
       </dialog>
     </>

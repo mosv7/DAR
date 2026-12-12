@@ -52,15 +52,20 @@ export function interior(p: Project, r: Room) {
       dy = (b.y - a.y) / l
     return { x: a.x - dy * t, y: a.y + dx * t, dx, dy, t }
   })
-  return lines.map((q, i) => {
+  return lines.flatMap((q, i) => {
     const prev = lines[(i + lines.length - 1) % lines.length],
       det = q.dx * prev.dy - q.dy * prev.dx
     if (Math.abs(det) < 1e-8) {
-      if (prev.t !== q.t) throw Error('Aligned segments need matching thickness')
-      return { x: q.x, y: q.y }
+      const next = { x: q.x, y: q.y, edgeIndex: i, step: false }
+      return prev.t === q.t
+        ? [next]
+        : [
+            { x: pts[i].x - prev.dy * prev.t, y: pts[i].y + prev.dx * prev.t, edgeIndex: i, step: true },
+            next,
+          ]
     }
     const s = ((prev.x - q.x) * prev.dy - (prev.y - q.y) * prev.dx) / det
-    return { x: q.x + q.dx * s, y: q.y + q.dy * s }
+    return [{ x: q.x + q.dx * s, y: q.y + q.dy * s, edgeIndex: i, step: false }]
   })
 }
 export const net = (p: Project, r: Room) => area(interior(p, r)) / 1e6
@@ -70,7 +75,9 @@ export function validate(p: Project) {
   const ids = [
     p.id,
     p.level,
-    ...[...p.vertices, ...p.walls, ...p.openings, ...p.rooms, ...p.items].map((v) => v.id),
+    ...[...p.vertices, ...p.walls, ...p.openings, ...p.rooms, ...p.items, ...(p.cameras ?? [])].map(
+      (v) => v.id,
+    ),
   ]
   if (new Set(ids).size !== ids.length) throw Error('Duplicate identifiers')
   if (p.rooms.reduce((sum, r) => sum + r.loop.length, 0) > p.walls.length * 2)
@@ -105,6 +112,13 @@ export function validate(p: Project) {
   if (p.rooms.length !== actual.size) throw Error('Room count does not match the wall network')
   for (const r of p.rooms) {
     if (!actual.delete(loopKey(r.loop))) throw Error('Invalid room boundary')
+    if (
+      (r.drop ?? 0) >=
+      Math.max(
+        ...p.walls.filter((w) => r.loop.includes(w.a) && r.loop.includes(w.b)).map((w) => w.h + w.e),
+      )
+    )
+      throw Error('Ceiling must be above the floor')
     assertInterior(interior(p, r), corners(p, r))
     if (new Set(r.loop).size !== r.loop.length || net(p, r) <= 0) throw Error('Invalid room polygon')
   }

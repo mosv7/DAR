@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { produce } from 'immer'
-import { cloneItems, members } from './items'
+import { cloneItems, members as collect, transform as apply } from './items'
 import { surfaceHeight } from '@dar/spatial-analysis/footprints'
 import { empty, type Item, type Project, type Unit, type Point } from '@dar/domain'
 import { garden } from '@dar/editor-core/demo'
@@ -8,10 +8,16 @@ import { interior, validate, rectangle } from '@dar/geometry'
 import { library, assetIds } from '@dar/persistence'
 import { addWall, deleteWall, roomAnchor, inside } from '@dar/geometry/network'
 import { make } from '@dar/furniture'
-export type Mode = 'Plan' | '3D' | 'Walk'
+export type Mode = 'Plan' | '3D' | 'Walk' | 'Camera'
 export type Tool = 'Select' | 'Calibrate' | 'Wall' | 'Room' | 'Door' | 'Window'
-type Snapshot = { p: Project; selected: string }
+type Snapshot = { p: Project; selected: string; extra: string[] }
 type State = Snapshot & {
+  dragModel?: string
+  section: number
+  roof: boolean
+  isolate: string
+  adaptive: boolean
+  cameraId: string
   eye: number
   speed: number
   fov: number
@@ -37,11 +43,17 @@ type State = Snapshot & {
 }
 const initial = empty()
 export const useStudio = create<State>(() => ({
+  section: 0,
+  roof: false,
+  isolate: '',
+  adaptive: true,
+  cameraId: '',
   eye: 1650,
   speed: 1.8,
   fov: 70,
   p: initial,
   selected: '',
+  extra: [],
   past: [],
   future: [],
   mode: '3D',
@@ -62,15 +74,34 @@ export const useStudio = create<State>(() => ({
 }))
 export const get = useStudio.getState,
   set = useStudio.setState
-export const fit = () => set({ fit: get().fit + 1 })
+export const fit = () => set({ fit: get().fit + 1, cameraId: '' })
 let notice: ReturnType<typeof setTimeout>
 export function report(error: unknown) {
   clearTimeout(notice)
   set({ message: error instanceof Error ? error.message : String(error) })
   notice = setTimeout(() => set({ message: '' }), 5500)
 }
-export function select(selected: string) {
+export function members(p: Project, id: string) {
+  const s = get()
+  return collect(p, id, s.selected === id ? s.extra : [])
+}
+export function transform(p: Project, id: string, patch: Partial<Item>, snap = false) {
+  const s = get()
+  apply(p, id, patch, snap, s.selected === id ? s.extra : [])
+}
+export function select(selected: string, toggle = false, retain = false) {
+  const s = get()
+  const ids = [s.selected, ...s.extra].filter((id) => s.p.items.some((i) => i.id === id))
+  let extra: string[] = []
+  if (toggle && s.p.items.some((i) => i.id === selected)) {
+    if (ids.includes(selected)) {
+      const rest = ids.filter((id) => id !== selected)
+      selected = rest.shift() ?? ''
+      extra = rest
+    } else extra = ids
+  } else if (retain && ids.includes(selected)) extra = ids.filter((id) => id !== selected)
   set({
+    extra,
     selected,
     ...(typeof innerWidth !== 'undefined' && innerWidth < 931
       ? { panel: false, inspector: !!selected }
@@ -78,7 +109,7 @@ export function select(selected: string) {
   })
 }
 export function changeMode(mode: Mode) {
-  set({ mode, tool: 'Select', anchor: undefined })
+  set({ mode, tool: 'Select', anchor: undefined, cameraId: '', isolate: '', section: 0 })
 }
 export function stroke(to: Point) {
   const { anchor } = get()
@@ -91,7 +122,7 @@ export function stroke(to: Point) {
 }
 function snapshot(): Snapshot {
   const { p, selected } = get()
-  return { p, selected }
+  return { p, selected, extra: get().extra }
 }
 export function edit(command: (p: Project) => string | void) {
   const s = get()
@@ -101,9 +132,28 @@ export function edit(command: (p: Project) => string | void) {
       selected = command(draft) ?? selected
     })
     if (p === s.p) return false
+    for (const w of s.p.walls)
+      if (w.locked) {
+        const next = p.walls.find((v) => v.id === w.id)
+        if (next?.locked === false) continue
+        if (
+          w !== next ||
+          s.p.vertices.some((v) => (v.id === w.a || v.id === w.b) && !p.vertices.includes(v)) ||
+          JSON.stringify(p.openings.filter((o) => o.wall === w.id)) !==
+            JSON.stringify(s.p.openings.filter((o) => o.wall === w.id))
+        )
+          throw Error('Unlock the wall first')
+      }
     validate(p)
     assetIds(p)
-    set({ p, selected, past: [...s.past.slice(-99), snapshot()], future: [], message: '' })
+    set({
+      p,
+      selected,
+      extra: selected === s.selected ? s.extra : [],
+      past: [...s.past.slice(-99), snapshot()],
+      future: [],
+      message: '',
+    })
     return true
   } catch (err) {
     report(err)
@@ -125,6 +175,11 @@ export function load(p: Project) {
   const blank = !p.rooms.length
   set({
     p,
+    extra: [],
+    cameraId: '',
+    isolate: '',
+    section: 0,
+    roof: false,
     anchor: undefined,
     mode: blank ? 'Plan' : '3D',
     selected: p.items[0]?.id ?? p.rooms[0]?.id ?? '',

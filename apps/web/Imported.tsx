@@ -1,3 +1,4 @@
+import { tr } from '@dar/i18n'
 import { useRef, useState } from 'react'
 import { library } from '@dar/persistence'
 import { report, set, useStudio } from '@dar/editor-core'
@@ -17,13 +18,13 @@ export function Imported() {
   return (
     <>
       <button className="primary wide" onClick={() => file.current?.click()}>
-        Import GLB or glTF
+        {tr('Import GLB or glTF')}{' '}
       </button>
       <input
         hidden
         type="file"
         accept=".glb,.gltf"
-        aria-label="Import model"
+        aria-label={tr('Import model')}
         ref={file}
         onChange={async (e) => {
           const f = e.target.files?.[0]
@@ -43,21 +44,22 @@ export function Imported() {
         }}
       />
       <p>
-        Static triangle meshes with embedded buffers, up to 8 MB. Exclude textures, animations and
-        external files.
+        {tr(
+          'Static triangle meshes with embedded buffers, up to 8 MB. Exclude textures, animations and external files.',
+        )}{' '}
       </p>
       {definition && dims && (
         <>
           <label>
-            Source units
+            {tr('Source units')}{' '}
             <select value={scale} onChange={(e) => units(Number(e.target.value))}>
-              <option value={1000}>Meters</option>
-              <option value={10}>Centimeters</option>
-              <option value={1}>Millimeters</option>
+              <option value={1000}>{tr('Meters')}</option>
+              <option value={10}>{tr('Centimeters')}</option>
+              <option value={1}>{tr('Millimeters')}</option>
             </select>
           </label>
           <p>
-            {dims[0]} × {dims[2]} × {dims[1]} mm
+            {dims[0]} × {dims[2]} × {dims[1]} {tr('mm')}{' '}
           </p>
           <button
             className="wide"
@@ -83,7 +85,7 @@ export function Imported() {
                 set({ inspector: true })
             }}
           >
-            Place at this scale
+            {tr('Place at this scale')}{' '}
           </button>
         </>
       )}

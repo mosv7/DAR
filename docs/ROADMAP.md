@@ -1,15 +1,15 @@
-# Roadmap
+# Roadmap · 2026-12-12
 
-| Milestone | Status | Work left |
+| Milestone | Delivered and exercised | Open scope |
 | --- | --- | --- |
-| 0 · Foundations | Verified | Maintain the strict model, tests and lockfile |
-| 1 · Vertical slice | Verified | Continue regression coverage at both desktop sizes |
-| 2 · Plan editor | Substantial, partial | Exact oblique solid joins, robust offset degeneracies, parallel constraints, wall locks, cross-type selection |
-| 3 · Furniture and materials | Partial | More authored assets, placement previews, direct multi-selection, richer PBR slots and UV editing, support additional glTF inputs |
-| 4 · Visualization | Partial | Solar and artificial lighting, adaptive quality, hardware validation, saved perspectives, dynamic cutaway and sections |
-| 5 · Spatial intelligence | Partial | Clearances by use, object-specific suggestions, narrow-passage and window analysis, more exact footprints |
-| 6 · Projects and estimates | Partial | Portable previews and version history, snapshot management, crash recovery beyond committed autosaves and more flexible takeoffs |
-| 7 · Desktop and rendering | Pending | Tauri, SQLite, filesystem adapters, installer testing and local Blender export |
-| 8 · Extensions | Pending | Arabic RTL interface, advanced cabinetry, delivery-path validation and optional AI proposals |
+| 0 · Foundations | Strict schema, integer units, persistence boundary, tests and locks | Maintain validation on schema changes |
+| 1 · Working slice | Room creation through editing, reload, undo, export and import into a fresh profile | Retain the complete regression |
+| 2 · Plan editor | Shared walls, polygon discovery, junctions, stepped offsets, snapping, wall locks, tracing, dimensions and structural pieces | Nested islands and arbitrary solid booleans remain unsupported |
+| 3 · Furniture and materials | 47 procedural models, static GLB/glTF import, previews, selection, grouping, textures, normal maps, UV controls, finishes and surface placement | Embedded glTF images, compressed meshes and independent imported submesh editing remain unsupported |
+| 4 · Visualization | Interactive cutaway, perspective views, walk, solar and lamp controls, section, isolation, ceilings, adaptive orbit resolution and hardware sampling | Validate low-end hardware and larger scenes. Interior lighting is approximate |
+| 5 · Spatial intelligence | Overlap, wall gaps, nearest object, access checks, window obstruction, sweeps, route map and clearance advice | Detailed irregular silhouettes and precise dynamic door paths |
+| 6 · Projects and estimates | Editable packages, shopping CSV, print to PDF, local snapshots and comparisons, thumbnails, portable archives, recovery and stale-write checks | Version history stays local. Changes pending when the application closes may be lost |
+| 7 · Windows and rendering | Tauri 2, SQLite, native save dialogs, NSIS package, extracted executable test and local Blender Cycles render | Clean Windows install, upgrade, uninstall and signing remain unverified |
+| 8 · Advanced features | English and Arabic RTL editing, cabinet grids, ceiling drop and upright delivery check | Further localization of diagnostics, sloping ceilings, tilted loads, stairs and optional future AI |
 
-See PROGRESS.md for runnable scope, limitations and the next implementation sequence.
+See [progress](PROGRESS.md) and [verification](TESTING.md) for test conditions. The application makes no requests to an AI service.

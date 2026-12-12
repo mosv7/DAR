@@ -1,0 +1,40 @@
+{
+  "productName": "DAR Studio",
+  "version": "0.2.0",
+  "identifier": "studio.dar.planner",
+  "build": {
+    "frontendDist": "../../../dist",
+    "devUrl": "http://localhost:5173"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "DAR / Studio",
+        "create": false,
+        "dragDropEnabled": false,
+        "width": 1450,
+        "height": 900,
+        "minWidth": 980,
+        "minHeight": 680,
+        "maximized": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self' ipc: http://ipc.localhost; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost data: blob:"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis"
+    ],
+    "icon": [
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "webviewInstallMode": {
+        "type": "skip"
+      }
+    }
+  }
+}

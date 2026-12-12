@@ -51,13 +51,13 @@ export function assertPlanar(p: Project) {
     }
   }
 }
-export function assertInterior(pts: Point[], outer: Point[]) {
+export function assertInterior(pts: (Point & { edgeIndex: number; step: boolean })[], outer: Point[]) {
   for (let i = 0; i < pts.length; i++) {
     const a = pts[i],
       b = pts[(i + 1) % pts.length],
-      u = outer[i],
-      v = outer[(i + 1) % pts.length]
-    if (!inside(outer, a) || (b.x - a.x) * (v.x - u.x) + (b.y - a.y) * (v.y - u.y) < 0.001)
+      u = outer[a.edgeIndex],
+      v = outer[(a.edgeIndex + 1) % outer.length]
+    if (!inside(outer, a) || (!a.step && (b.x - a.x) * (v.x - u.x) + (b.y - a.y) * (v.y - u.y) < 0.001))
       throw Error('Wall thickness leaves no clear interior')
     for (let j = i + 2; j < pts.length; j++) {
       if (!i && j === pts.length - 1) continue

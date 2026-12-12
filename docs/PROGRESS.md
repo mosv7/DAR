@@ -33,16 +33,24 @@ Milestone 2 coverage includes shared vertices, intersection splitting, room disc
 - User-entered EGP pricing supports objects, walls, floors, baseboard, ceiling, coverage, labor, extras and waste. Print uses the browser PDF workflow. The initial A4 check found the total hidden by a narrow-viewport style. The corrected printed page was rendered and inspected.
 - Using one vertex-color draw per solid wall block and refreshing shadow maps only after scene changes reduced draw calls from 741 to 426 in the reference view. Software-renderer timings remain well below the hardware targets. See TESTING.md for the measured conditions.
 
+## Windows and editor expansion · 2026-12-12
+
+The sections above record the earlier browser-only milestones. The current distribution includes an x64 Windows executable and NSIS installer. The editor keeps one domain model for the plan, cutaway, saved perspective and walk. SQLite and IndexedDB have independent stores. Exchange a single current design with the portable archive.
+
+1. Added exterior joins, stepped offsets, lock checks, parallel and perpendicular drawing guides, Ctrl selection, drag ghosts, axis constraints and a rotation handle. Room labels now sit above objects and search for clear space on rectangular plans.
+2. Expanded the catalog to 47 models and verified all normalized bounds. Cabinet subdivisions, light sources, custom surface and normal maps, texture transforms, ceiling drops and floor pattern controls persist. Corrected three plant bounds and the dining chair spacing. The fixture checks every door swing, pairwise envelope overlap and access to all eight rooms.
+3. Added solar and artificial lighting, wall cutaway that follows the view, isolation, sections and camera recall. Added primary Arabic RTL workflows, Arabic numeral parsing and local language switching after save. Some validation errors and technical labels still use English.
+4. Added access warnings, projected furniture distances and a conservative delivery search. The search starts in the doorway and assumes an upright rectangular load. It cannot certify delivery.
+5. Added portable thumbnails, binary texture entries, revision checks and previous-save recovery. Imported projects commit before the editor switches to them. An early browser run exposed a reload race. The final portable restoration scenarios cover custom images and local meshes.
+6. Added a Tauri desktop shell with SQLite, user-selected output paths, a bundled Blender script and an isolated launch check. GLB camera framing accounts for the pinned exporter's orthographic extents. PNG files are staged before native replacement.
+
+## Verification
+
+The strict build and automated checks are recorded in [TESTING.md](TESTING.md). Local deliverables live in the ignored release directory. The browser preview uses http://127.0.0.1:5191/. Keep that origin to reopen browser data. Recreate the preview with `pnpm preview --host 127.0.0.1 --port 5191 --strictPort` after building.
+
 ## Next implementation steps
 
-1. Start with the geometry tests. Add acute and reflex junction fixtures and variable-thickness offsets. Generate the same trimmed joins for Plan and WebGL. Add parallel constraints and locked wall rules before enabling further editing tools.
-2. Extend the selection command to handle unrelated items without requiring a saved group. Add drop ghosts and direct rotation grips. Extend validated model input to embedded texture resources with decoded-size budgets. Add real material slots, normal maps, physical UV controls and 14 or more distinct furnishings.
-3. Add saved cameras, rotation-aware cutaways and section planes. Add the Mansoura daylight model and controlled artificial lights. Benchmark camera motion, drags and memory on the target RTX 3050, then tune adaptive pixel ratio, shadow volume and cache eviction.
-4. Add exact footprint decompositions, configurable furniture-use clearances and window obstruction reports. Extend estimates and portable archives to include thumbnails and optional version histories. Add transactional recovery and concurrent-tab handling.
-5. Implement a Tauri host against StoragePort, including native binary asset tables, SQLite migrations, file dialogs and an offline Windows installer. Verify native round trips before adding Blender export. Arabic/RTL and other milestone 8 work remain pending.
-
-## Final verification · 2026-12-12
-
-Strict type checking, ESLint, 19 Vitest tests, the production build and all 12 Playwright scenarios passed. The additional scenarios cover local mesh restoration, grouped copies, the cost print layout, keyboard walking and a one-command snapshot restore with independent finishes and costs. The served production preview was opened separately at http://127.0.0.1:5191/ and displayed Garden Apartment, 240 cm selection, 117.05 m² interior and 47.44 m² of connected body-center grid space at the default width, with no captured application errors. Keep this origin to reopen work saved there. Restart with pnpm preview --host 127.0.0.1 --port 5191 --strictPort after building.
-
-Only milestones 0 and 1 are marked complete. Later capabilities are separately tested portions of the roadmap. The Windows installer, hardware acceptance, photometric validation and unrestricted model support have not been delivered.
+1. Run a clean Windows VM install, update and uninstall with WebView2 present. Test save-dialog cancellation, non-ASCII paths and crash recovery across process restarts. Sign release binaries only with an authorized certificate.
+2. Add non-rectangular collision fixtures, swept door leaves in the delivery planner and tilted-load tests before broadening delivery guidance.
+3. Improve final-render seams at touching faces, extend the validated importer to embedded image buffers with bounded decode budgets and support separately editable submesh slots. Keep the GLB importer and exporter limitations visible.
+4. Translate remaining technical diagnostics, check long Arabic labels on compact layouts and profile substantially larger catalogs. Add further ceiling shapes and finish schedules. Optional external AI stays deferred. Route future user-approved changes through validated, reversible editor commands.
