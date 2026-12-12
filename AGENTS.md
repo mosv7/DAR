@@ -1,0 +1,2 @@
+# DAR Studio
+Use pnpm from the repository root and keep the lockfile. Use strict TypeScript. Keep domain and geometry platform independent. Use integer millimeters for stored coordinates and meters for rendering. Preserve invalid or newer user files, report errors, and validate before committing changes. Never substitute static art for an interactive scene. Run pnpm check, pnpm build and pnpm e2e before marking editor changes complete. Record limitations and the next implementation step in docs/PROGRESS.md. Write documentation in English.

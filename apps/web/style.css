@@ -1,0 +1,5 @@
+@import "tailwindcss";
+:root{--paper:#faf6ef;--stone:#eee8e1;--ink:#20211f;--accent:#073f40;--line:#ded7cf;font:15px 'DM Sans Variable',sans-serif;color:var(--ink);background:var(--paper)}
+header{display:flex;align-items:center;height:58px;border-bottom:1px solid var(--line);gap:25px;padding:0 22px}
+strong,h2{font:normal 27px Georgia,serif}
+h2{font-size:22px}
